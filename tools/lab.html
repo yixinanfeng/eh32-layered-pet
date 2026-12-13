@@ -27,36 +27,55 @@ meter{width:68px;height:13px}
 #voiceControls{border-top:1px solid #dbe5fb;padding-top:9px}
 #voiceControls[hidden]{display:none}
 @media(max-width:420px){#action{gap:5px}#action button{padding:6px 10px;min-width:64px}.pill{font-size:11px}#mood{font-size:16px}}
+
+#demo{font-size:13px;color:#2647aa;background:#ecf2ff;padding:7px 13px}
+#demo[aria-pressed=true]{color:white;background:#354fab}
+#demo:before{content:"▷ ";font-weight:bold}
+#demo[aria-pressed=true]:before{content:"■ "}
+#count{font-size:12px;color:#65759d}
+.panelopts{border-top:1px solid #e5eaf5;margin-top:18px;padding-top:2px}
+#saving{font-variant-numeric:tabular-nums;color:#284abb}
+#bar{height:5px;margin-top:10px;border-radius:6px;background:#e8eef9;overflow:hidden}
+#fill{background:#607bdc;height:100%}
+.metrics{margin-top:15px}
+@media(max-width:400px){.follow{font-size:13px}.follow small{font-size:11px}#time{font-size:12px}#speed{padding:8px}#count{display:none}}
 </style>
 <main>
 <header><h1><b>EH32</b>表情分层实验室</h1><span>ESP32-S3 · 240 × 240 · RGB565</span></header>
 <div class="panels">
-<section><div class="row"><h2 id="mood">平常 · 说话</h2><span class="pill">25 帧 / 秒 · 4.8 秒</span></div>
+<section><div class="row"><h2 id="mood">平常 · 说话</h2><span class="pill">25 帧 / 秒 · RGB565</span></div>
 <canvas id="out" width="240" height="240" aria-label="表情实时合成"></canvas>
 <input id="slider" type="range" min="0" max="119" step="1" value="0" aria-label="帧序号">
 <div class="controls"><button id="play">暂停</button><output id="time"></output><select id="speed" aria-label="播放速度"><option value=".25">0.25 倍</option><option value=".5">0.5 倍</option><option selected value="1">1 倍速</option><option value="1.5">1.5 倍</option></select></div>
+<div class="panelopts">
+<label class="follow"><input type="checkbox" id="show">显示刷新区域<small id="saving"></small></label>
+<div id="bar"><div id="fill"></div></div>
+</div>
 <div class="metrics"><div>共享图层总计<b id="common"></b></div><div>当前情绪数据<b id="current"></b></div></div></section>
-<section><div class="row"><h2>情绪</h2><span class="pill" id="count"></span></div><div id="choices"></div>
+<section><div class="row"><h2>情绪</h2><span id="count"></span><button id="demo" aria-pressed="false">情绪连播</button></div><div id="choices"></div>
 <div class="voice">
 <div id="action" role="group" aria-label="动作"><strong>动作</strong><button id="quiet" aria-pressed="false">不说话</button><button id="speak" aria-pressed="true">说话</button></div>
 <div class="row" id="voiceControls"><span id="source">预设节奏</span><meter id="vu" title="嘴型开度" min="0" max="8" value="0"></meter><button id="clear" hidden>恢复预设</button><button id="load">选择音频</button></div>
 <input hidden type="file" id="file" accept="audio/*">
 <small id="voiceStatus" aria-live="polite">可导入本地语音，播放中切换情绪。音频仅在本机播放。</small>
 </div>
-<div class="label"><strong>图层开关</strong><button id="reset">全部显示</button></div><div id="layers"></div><label class="follow"><input type="checkbox" id="follow" checked>身体轻微跟随<small>关闭可对比原版</small></label></section>
+<div class="label"><strong>图层开关</strong><button id="reset">全部显示</button></div><div id="layers"></div><label class="follow"><input type="checkbox" id="follow" checked>身体轻微跟随<small>保留轻微的肩颈起伏</small></label>
+<label class="follow"><input type="checkbox" id="smooth" checked>柔和切换<small>用一次眨眼过渡 · 0.4 秒</small></label>
+<label class="follow"><input type="checkbox" id="hold">只动嘴<small>固定姿势，保留说话节奏</small></label></section>
 </div>
-<footer>浏览器按相同图层和动作表合成，边缘采样与开发板略有差异。显示的帧率为设计目标。<span id="err"></span></footer>
+<footer>v1.6　预览和固件共用 C 合成器。蓝条表示本帧需发送的像素占比，25 帧 / 秒为设计目标。<span id="err"></span></footer>
 </main>
 <script>
 const data=EMBED
-const $=id=>document.getElementById(id),assets=data.sprites
-const a=Uint8Array.from(atob(data.timeline),c=>c.charCodeAt(0)),dv=new DataView(a.buffer)
+const $=id=>document.getElementById(id)
+let engine,pixels,rects
+let from=9,elapsed=400,queued=null,auto=false
+const surface=$('out').getContext('2d'),image=surface.createImageData(240,240)
 const on=Array(6).fill(true),buttons=[],toggles=[]
 let mode=9,time=0,playing=true,speed=1,last=0
-const mouth0=assets.findIndex(s=>s.name==='talk0')
 const audio=new Audio()
-let ctx,analyser,samples,url='',envelope=0,level=0,filename=''
-const voice=data.voice
+let ctx,analyser,samples,url='',pcm,level=0,filename=''
+
 const moodNames=[...data.names]
 moodNames[9]='平常';moodNames[1]='开心'
 let speaking=true
@@ -75,10 +94,10 @@ function speak(value){
  speaking=value
  if(!value){
   if(url)audio.pause()
-  time%=4800;$('slider').max=119;level=envelope=0
+  time%=4800;$('slider').max=119;level=engine.measure(0)
  }else if(url){
   time=audio.currentTime*1000
-  if(playing)startAudio()
+  if(playing)startAudio();$('slider').max=Math.ceil((audio.duration||0)*25)||1
  }
  last=0;updateUI();render()
 }
@@ -87,10 +106,10 @@ function status(text){$('voiceStatus').textContent=text}
 function unload(){
  audio.pause();audio.removeAttribute('src');audio.load()
  if(url)URL.revokeObjectURL(url)
- url='';level=envelope=0
+ url='';level=engine.measure(0)
  $('clear').hidden=true;$('slider').max=119;status(hint)
 }
-function restore(){unload();time=0;choose(mode);play(true)}
+function restore(){unload();time=0;updateUI();render();play(true)}
 function error(){restore();status('无法播放，请换一段浏览器支持的 WAV 或 MP3 音频。')}
 function startAudio(){
  const current=url
@@ -103,13 +122,13 @@ async function loadVoice(file){
  if(!file)return
  try{
   if(!ctx){
-   ctx=new AudioContext();analyser=ctx.createAnalyser();analyser.fftSize=2048
+   ctx=new AudioContext();analyser=ctx.createAnalyser();analyser.fftSize=Math.min(8192,2**Math.ceil(Math.log2(ctx.sampleRate*.04)))
    samples=new Float32Array(analyser.fftSize)
    ctx.createMediaElementSource(audio).connect(analyser)
    analyser.connect(ctx.destination)
   }
   await ctx.resume()
-  unload();speaking=true;time=0;choose(mode)
+  unload();speaking=true;time=0;updateUI();render()
   filename=file.name;url=URL.createObjectURL(file)
   $('clear').hidden=false;status(filename+' · 按音量开合')
   audio.src=url;updateUI();play(true)
@@ -118,52 +137,50 @@ async function loadVoice(file){
 function measure(){
  if(!live()||!playing||audio.paused)return
  analyser.getFloatTimeDomainData(samples)
- let rms=0
- for(const x of samples)rms+=x*x
- rms=Math.sqrt(rms/samples.length)
- const target=Math.min(1,Math.pow(Math.max(0,rms-.007)/.24,.65))
- envelope+=(target-envelope)*(target>envelope?.86:.50)
- level=Math.round(envelope*8)
+ const n=Math.min(samples.length,Math.round(ctx.sampleRate*.04))
+ for(let i=0;i<n;i++){
+  const sample=samples[samples.length-n+i]
+  pcm[i]=Math.max(-32768,Math.min(32767,Math.round(sample*32768)))
+ }
+ level=engine.measure(n)
 }
 const kib=n=>(n/1024).toFixed(1)+' KiB'
-function draw(canvas,m,frame,thumb=false){
- const c=canvas.getContext('2d')
- c.setTransform(1,0,0,1,0,0);c.fillStyle='#a5c9fc';c.fillRect(0,0,240,240)
- let p=data.names.length*480+dv.getUint32(4*(120*m+frame),true),n=a[p++]
- let fx,fy,fa
- if(!thumb)$('vu').value=0
- for(let i=0;i<n;i++,p+=10){
-  let s=assets[a[p]]
-  let x=dv.getInt16(p+1,true)/64,y=dv.getInt16(p+3,true)/64,r=dv.getInt16(p+5,true)/8192
-  let sx=a[p+7]/128,sy=a[p+8]/128
-  if(s.id===voice.face){fx=x;fy=y;fa=r}
-  if(!thumb&&!on[s.layer])continue
-  const active=!thumb&&speaking
-  if(s.layer===3){
-   if(m===9){
-    if(!active){s=assets[voice.rest];sx=sy=1}
-    else if(live()){s=assets[mouth0+level];sx=sy=1}
-    if(active)$('vu').value=s.id-mouth0
-   }else if(active){
-    const [bank,track,w,h]=voice.profiles[m]
-    const [op,width]=voice.tracks[track][frame],jaw=live()?level:op
-    s=assets[bank+jaw];$('vu').value=jaw
-    sx=w/128*(live()?1:width/128);sy=h/128
-    r=fa
-    x=fx+Math.cos(r)*voice.dx-Math.sin(r)*voice.dy
-    y=fy+Math.sin(r)*voice.dx+Math.cos(r)*voice.dy
-   }
+function paint(canvas){
+ const c=canvas.getContext('2d'),out=image.data
+ for(let j=0,k=0;j<57600;j++){
+  const p=pixels[j],r=p>>11,g=p>>5&63,b=p&31
+  out[k++]=r<<3|r>>2;out[k++]=g<<2|g>>4;out[k++]=b<<3|b>>2;out[k++]=255
+ }
+ c.putImageData(image,0,0)
+ if(canvas===$('out')&&$('show').checked){
+  c.strokeStyle='#11877d';c.fillStyle='rgba(109,255,212,.18)'
+  for(let j=0;j<48;j+=4)if(rects[j+2]){
+   const [x,y,w,h]=rects.subarray(j,j+4)
+   c.fillRect(x,y,w,h);c.strokeRect(x+.5,y+.5,w-1,h-1)
   }
-  c.save()
-  if(!thumb&&s.name==='body'&&!$('follow').checked)c.translate(s.cx*240/426,s.cy*240/426)
-  else{c.translate(x,y);c.rotate(r)}
-  c.scale(sx,sy)
-  c.globalAlpha=a[p+9]/255;c.drawImage(s.image,-s.w/2,-s.h/2);c.restore()
  }
 }
+function selectMood(m){
+ mode=m
+ updateUI();$('current').textContent=kib(data.sizes[m])
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===m))
+}
 function render(){
- const n=Math.floor(time/40)%120
- draw($('out'),mode,n)
+ const n=Math.floor(time/40)%120,t=n*40
+ if(auto){
+  const [a,b,start]=t<800?[9,9,-400]:t<1840?[9,5,800]:t<3640?[5,1,1840]:[1,9,3640]
+  from=a;elapsed=Math.min(400,t-start)
+  if(mode!==b)selectMood(b)
+ }
+ const speech=!speaking?-2:live()?level:-1
+ const mask=on.reduce((v,yes,i)=>yes?v|1<<i:v,0)
+ engine.hold($('hold').checked?480:-1)
+ const count=engine.render(from,mode,t,Math.floor(elapsed/40)*40,mask,speech,$('follow').checked,auto)
+ if(count<0)throw Error('合成失败')
+ $('vu').value=engine.jaw()
+ $('saving').textContent='本帧 '+(count/576).toFixed(1)+'% · '+(count/512).toFixed(1)+' KiB'
+ $('fill').style.width=count/576+'%'
+ paint($('out'))
  if(live()){
   const duration=Number.isFinite(audio.duration)?audio.duration:0
   $('slider').max=Math.ceil(duration*25)||1
@@ -173,13 +190,24 @@ function render(){
   $('slider').value=n;$('time').textContent=(n/25).toFixed(2)+' / 4.80 秒'
  }
 }
+function setAuto(v){
+ auto=v;queued=null
+ $('demo').setAttribute('aria-pressed',v)
+ $('demo').textContent=v?'结束连播':'情绪连播'
+ $('smooth').disabled=v
+}
 function choose(m){
- mode=m;last=0
- if(live())time=audio.currentTime*1000
- $('vu').value=0
- updateUI();$('current').textContent=kib(data.sizes[m])
- buttons.forEach((b,i)=>b.setAttribute('aria-pressed',m===i))
- render()
+ if(auto)setAuto(false)
+ if(!playing||!$('smooth').checked){
+  from=m;elapsed=400;queued=null
+ }else if(elapsed<400){
+  queued=m===mode?null:m
+  return
+ }else{
+  if(m===mode)return
+  from=mode;elapsed=0
+ }
+ selectMood(m);render()
 }
 function play(v){
  playing=v;last=0;$('play').textContent=v?'暂停':'播放'
@@ -193,19 +221,34 @@ function loop(now){
   const before=Math.floor(time/40)
   if(live())time=audio.currentTime*1000
   else if(last)time=(time+(now-last)*speed)%4800
+  if(!auto&&elapsed<400&&last){
+   elapsed=Math.min(400,elapsed+(now-last)*speed)
+   if(elapsed===400&&queued!==null){
+    const target=queued;queued=null;choose(target)
+   }
+  }
   if(before!==Math.floor(time/40)){measure();render()}
  }
  last=now;requestAnimationFrame(loop)
 }
 async function init(){
- await Promise.all(assets.map(async s=>{s.image=new Image();s.image.src='data:image/png;base64,'+s.png;await s.image.decode()}))
- $('common').textContent=kib(data.images);$('count').textContent=assets.length+' 张共享素材'
+ const wasm=Uint8Array.from(atob(data.wasm),c=>c.charCodeAt(0))
+ const imports={wasi_snapshot_preview1:{random_get:(p,n)=>{
+   crypto.getRandomValues(new Uint8Array(engine.memory.buffer,p,n));return 0
+ }}}
+ engine=(await WebAssembly.instantiate(wasm,imports)).instance.exports
+ if(engine._initialize)engine._initialize()
+ if(engine.init())throw Error('素材初始化失败')
+ pcm=new Int16Array(engine.memory.buffer,engine.pcm(),8192)
+ pixels=new Uint16Array(engine.memory.buffer,engine.pixels(),57600)
+ rects=new Int32Array(engine.memory.buffer,engine.rects(),48)
+ $('common').textContent=kib(data.images);$('count').textContent=data.count+' 张共享素材'
  $('quiet').onclick=()=>speak(false);$('speak').onclick=()=>speak(true)
  ;[9,0,1,2,3,4,5,6,7,8].forEach(i=>{
   const name=moodNames[i]
   const b=document.createElement('button'),cv=document.createElement('canvas')
   cv.width=cv.height=240;b.dataset.mood=i;b.append(cv,name);buttons[i]=b;$('choices').append(b)
-  draw(cv,i,[0,1,0,8,9,0,4,19,3,12][i],true);b.onclick=()=>choose(i)
+  engine.render(i,i,[0,1,0,8,9,0,4,19,3,12][i]*40,400,63,-2,1,0);paint(cv);b.onclick=()=>choose(i)
  })
  ;['脸和衣领','前发','眼眉','嘴巴','特效','后发'].forEach((name,i)=>{
   const b=document.createElement('button');b.textContent=name;toggles[i]=b
@@ -214,17 +257,25 @@ async function init(){
  })
  $('reset').onclick=()=>{on.fill(true);toggles.forEach(b=>b.setAttribute('aria-pressed',true));render()}
  $('follow').onchange=render
+ $('show').onchange=()=>paint($('out'))
+ $('hold').onchange=render
+ $('smooth').onchange=()=>{if(!$('smooth').checked){elapsed=400;queued=null;render()}}
+ $('demo').onclick=()=>{
+  setAuto(!auto)
+  if(auto){if(!live())time=0;play(true)}
+  render()
+ }
  $('load').onclick=()=>$('file').click()
  $('file').onchange=e=>{loadVoice(e.target.files[0]);e.target.value=''}
  $('clear').onclick=restore
- audio.onended=()=>{if(live()){play(false);level=envelope=0;time=audio.currentTime*1000;render()}}
+ audio.onended=()=>{if(live()){play(false);level=engine.measure(0);time=audio.currentTime*1000;render()}}
  audio.onerror=()=>{if(live()&&audio.error)error()}
  audio.onloadedmetadata=()=>{if(live()){audio.playbackRate=speed;render()}}
  $('speed').onchange=e=>{speed=Number(e.target.value);audio.playbackRate=speed}
  $('play').onclick=()=>play(!playing)
- $('slider').oninput=e=>{play(false);time=40*Number(e.target.value);if(live()){audio.currentTime=time/1000;level=envelope=0}render()}
+ $('slider').oninput=e=>{play(false);time=40*Number(e.target.value);if(live()){audio.currentTime=time/1000;level=engine.measure(0)}render()}
  document.addEventListener('visibilitychange',()=>{last=0})
- choose(9);requestAnimationFrame(loop)
+ engine.invalidate();selectMood(9);render();requestAnimationFrame(loop)
 }
 init().catch(e=>{$('err').textContent=e.message})
 </script></html>

@@ -9,7 +9,7 @@
 #include "board.h"
 #include "eh.h"
 
-enum { ROWS=20, WORDS=EH_W*ROWS };
+enum { ROWS=EH_STRIP, WORDS=EH_W*ROWS };
 static const char *TAG="EH32";
 static SemaphoreHandle_t done;
 static esp_lcd_panel_handle_t panel;
@@ -27,22 +27,34 @@ static void wait_dma(void){
         abort();
     }
 }
-static int64_t paint(int clip,uint32_t ms,int speech){
+static uint16_t *history;
+static unsigned transferred,windows;
+static int64_t paint(unsigned from,unsigned clip,uint32_t ms,int speech){
     int64_t t=esp_timer_get_time(),cpu=0;
-    if(eh_compose(clip,ms,EH_ALL,speech))abort();
-    for(int y=0;y<EH_H;y+=ROWS){
-        uint16_t *dst=buf[(y/ROWS)&1];
-        if(eh_rows(dst,y,ROWS))abort();
-        if(panel&&swap)for(int i=0;i<WORDS;i++)dst[i]=__builtin_bswap16(dst[i]);
+    if(eh_transition(from,clip,ms,EH_ALL,speech,ms))abort();
+    eh_refresh_begin(history);
+    int sent=0;
+    for(unsigned band=0;band<EH_BANDS;band++){
+        // Reuse the other DMA buffer while the last actual transfer is in flight.
+        uint16_t *dst=buf[sent&1];
+        EHRect rect;
+        int rc=eh_patch(dst,band,&rect);
+        if(rc<0)abort();
+        if(!rc)continue;
+        int count=rect.w*rect.h;
+        transferred+=count;windows++;
+        if(panel&&swap)for(int i=0;i<count;i++)dst[i]=__builtin_bswap16(dst[i]);
         cpu+=esp_timer_get_time()-t;
         if(panel){
-            // The previous strip can be in flight while the next one is composed.
-            if(y)wait_dma();
-            ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(panel,0,y,EH_W,y+ROWS,dst));
+            if(sent)wait_dma();
+            ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(panel,rect.x,rect.y,
+                            rect.x+rect.w,rect.y+rect.h,dst));
         }
+        sent++;
         t=esp_timer_get_time();
     }
-    if(panel)wait_dma();
+    cpu+=esp_timer_get_time()-t;
+    if(panel&&sent)wait_dma();
     return cpu;
 }
 void app_main(void){
@@ -64,14 +76,16 @@ void app_main(void){
         ESP_ERROR_CHECK(esp_lcd_panel_io_register_event_callbacks(io,&cb,done));
     }
     ESP_LOGI(TAG,"%s: pack=%u cache=%u bytes",panel?"LCD":"CPU ONLY",(unsigned)eh_bytes(),(unsigned)eh_cache());
-    unsigned clip=EH_NEUTRAL; int speech=EH_SCRIPTED;
+    history=heap_caps_malloc(EH_W*EH_H*sizeof(*history),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    if(!history)ESP_LOGW(TAG,"No history buffer, sending full strips");
+    unsigned from=EH_NEUTRAL,clip=EH_NEUTRAL; int speech=EH_SCRIPTED;
     for(;;){
         int64_t start=esp_timer_get_time(),sum=0,cpu=0,peak=0;
-        int frames=0,over=0;
+        int frames=0,over=0;transferred=windows=0;
         for(;;){
             int64_t now=esp_timer_get_time(),slot=(now-start)/40000;
             if(slot>=EH_FRAMES)break;
-            cpu+=paint(clip,slot*40,speech);
+            cpu+=paint(from,clip,slot*40,speech);
             const int64_t elapsed=esp_timer_get_time()-now;
             frames++;sum+=elapsed;
             if(elapsed>peak)peak=elapsed;
@@ -83,6 +97,8 @@ void app_main(void){
         }
         if(frames>0)ESP_LOGI(TAG,"id=%u speak=%d frames=%d/120 render_us=%d total_us=%d peak_us=%d over40=%d",
           clip,speech==EH_SCRIPTED,frames,(int)(cpu/frames),(int)(sum/frames),(int)peak,over);
+        ESP_LOGI(TAG,"pixels=%u windows=%u",transferred,windows);
+        from=clip;
         if(speech==EH_SCRIPTED)speech=EH_SILENT;
         else{speech=EH_SCRIPTED;clip=(clip+1)%eh_count();}
     }

@@ -19,3 +19,20 @@ int eh_prepare(unsigned clip,uint32_t ms,unsigned mask);
 int eh_prepare_talk(uint32_t ms,unsigned mask,uint8_t level);
 // Contiguous rows, host-order RGB565. A fresh prepare precedes each frame.
 int eh_rows(uint16_t *dst,unsigned top,unsigned count);
+
+// v1.6: ms follows the animation/audio clock; elapsed is the time since switching.
+enum { EH_BLEND_MS=400 };
+int eh_transition(unsigned from,unsigned to,uint32_t ms,unsigned mask,int speech,unsigned elapsed);
+void eh_follow(int enabled);
+// Nonnegative locks the pose at a phase in ms. Negative restores motion.
+void eh_hold_pose(int ms);
+int eh_aperture(void);
+
+// Optional differential output. Caller owns a separate 240x240 native RGB565 history.
+// Pass NULL to fall back to full strips. One active display, single render task.
+enum { EH_STRIP=20, EH_BANDS=EH_H/EH_STRIP };
+typedef struct {int x,y,w,h;} EHRect;
+void eh_refresh_reset(void);
+void eh_refresh_begin(uint16_t *history);
+// Write one tightly packed rectangle into a 240*20 pixel buffer (1=send, 0=skip, -1=error).
+int eh_patch(uint16_t *pixels,unsigned band,EHRect *r);

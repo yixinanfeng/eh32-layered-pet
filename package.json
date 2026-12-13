@@ -1,10 +1,12 @@
 {
   "name": "eh32-layers",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "scripts": {
-    "assets": "node tools/pack.js && node tools/check-hair.js",
+    "assets": "node tools/pack.js && node tools/rig-map.js && node tools/check-hair.js",
     "lab": "node tools/lab.js",
+    "web": "sh web/build.sh",
+    "sequence": "make sequence",
     "mix": "sh tools/mix.sh",
     "preview": "sh tools/gifs.sh"
   },

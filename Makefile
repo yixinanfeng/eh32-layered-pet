@@ -1,21 +1,34 @@
 CC ?= cc
 CFLAGS ?= -std=c11 -Wall -Wextra -Werror -O3
-build/test: main/eh.c main/eh.h main/assets.inc main/voices.inc host/test.c
+build/test: main/eh.c main/eh.h main/assets.inc main/voices.inc main/rig.inc host/test.c
 	mkdir -p build
 	$(CC) $(CFLAGS) -Imain main/eh.c host/test.c -lm -o $@
-test: build/test build/compose
+test: build/test build/compose build/refresh build/voice
 	./build/test
 	./build/compose
+	./build/refresh
+	./build/voice
 frames: build/test
 	./build/test build
 assets:
 	node tools/pack.js
+	node tools/rig-map.js
 .PHONY: test frames assets
 
-build/compose: main/eh.c main/eh.h main/assets.inc main/voices.inc host/compose.c
+build/compose: main/eh.c main/eh.h main/assets.inc main/voices.inc main/rig.inc host/compose.c
 	mkdir -p build
 	$(CC) $(CFLAGS) -Imain main/eh.c host/compose.c -lm -o $@
 mix: build/compose
 	mkdir -p build/mix
 	./build/compose build/mix
 .PHONY: mix
+
+build/refresh: main/eh.c main/eh.h main/director.h main/assets.inc main/voices.inc main/rig.inc host/refresh.c
+	mkdir -p build
+	$(CC) $(CFLAGS) -Imain main/eh.c host/refresh.c -lm -o $@
+sequence: build/refresh
+	sh tools/sequence.sh
+.PHONY: sequence
+build/voice: main/speech.h host/voice.c
+	mkdir -p build
+	$(CC) $(CFLAGS) -Imain host/voice.c -lm -o $@

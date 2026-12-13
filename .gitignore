@@ -1,0 +1,9 @@
+/build/
+/build-*/
+/node_modules/
+/managed_components/
+/sdkconfig
+/sdkconfig.old
+.DS_Store
+*.o
+*.log
