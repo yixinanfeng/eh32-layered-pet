@@ -1,0 +1,5 @@
+const fs=require('fs'),meta=JSON.parse(fs.readFileSync('art/manifest.json'))
+for(const s of meta.sprites)s.png=fs.readFileSync('art/'+s.name+'.png').toString('base64')
+meta.timeline=fs.readFileSync('art/timeline.bin').toString('base64')
+fs.mkdirSync('build',{recursive:true})
+fs.writeFileSync('build/lab.html',fs.readFileSync('tools/lab.html','utf8').replace('EMBED',JSON.stringify(meta)))

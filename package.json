@@ -1,0 +1,12 @@
+{
+  "name": "eh32-layers",
+  "version": "1.5.0",
+  "private": true,
+  "scripts": {
+    "assets": "node tools/pack.js && node tools/check-hair.js",
+    "lab": "node tools/lab.js",
+    "mix": "sh tools/mix.sh",
+    "preview": "sh tools/gifs.sh"
+  },
+  "dependencies": {"@napi-rs/canvas": "0.1.100", "sharp": "0.35.5"}
+}

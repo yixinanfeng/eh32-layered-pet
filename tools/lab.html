@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EH32 · 表情分层实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5fc;color:#192c58;font:15px system-ui,"PingFang SC","Microsoft YaHei",sans-serif}main{max-width:964px;margin:auto;padding:26px 24px 32px}header,.row,.controls,footer,.label{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding:0 2px 20px}h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:.02em}h1 b{font-size:18px;background:#223966;color:white;padding:6px 11px;border-radius:10px;margin-right:12px;letter-spacing:.04em}header span,footer{color:#596886;font-size:13px}.panels{display:grid;grid-template-columns:1fr 1.14fr;gap:18px}section{border-radius:24px;padding:22px;background:white;border:1px solid #e0e6f4;box-shadow:0 9px 23px #26438706;min-width:0}h2{font-size:18px}#out{display:block;width:min(78%,305px);height:auto;aspect-ratio:1;border-radius:50%;outline:8px solid #213762;box-shadow:0 14px 31px #1b396c35;margin:34px auto 36px}.pill{font-size:12px;color:#435eae;background:#ecf2ff;border-radius:16px;padding:5px 11px}button,select{font:inherit;color:inherit;cursor:pointer;border:0;background:#eff3fb;border-radius:12px;padding:8px 13px}button:hover,select:hover{background:#e2ebff}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #1d61cb}input{accent-color:#485fc1}#slider{width:100%;margin:0;cursor:ew-resize;display:block}.controls{margin-top:14px;font-size:14px}#play{background:#354fab;color:white;min-width:72px}output,#time{color:#556687;font-size:13px;font-variant-numeric:tabular-nums}#choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}#choices button{padding:7px 1px;border:2px solid transparent;background:#f5f7fc;font-size:13px}#choices canvas{display:block;width:64px;height:64px;border-radius:50%;margin:0 auto 3px}#choices button[aria-pressed=true]{background:#e8eeff;border-color:#4966ce;color:#2647aa;font-weight:700}#choices button:hover{border-color:#aebeee}#layers{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}#layers button{padding:7px 4px;display:flex;justify-content:center;align-items:center;gap:4px;font-size:13px;color:#667088;background:#f1f3f8}#layers button:before{content:'';height:8px;width:8px;border:1px solid #aebcd9;border-radius:50%}#layers button[aria-pressed=true]{color:#24469e;background:#eaf0ff}#layers button[aria-pressed=true]:before{border-color:#4163c5;background:#4163c5}.label{margin-top:18px;padding-top:14px;border-top:1px solid #e5eaf5}#reset{background:none;font-size:13px;padding:0;color:#3455b5}.metrics{margin-top:24px;padding-top:14px;border-top:1px solid #e5eaf5;display:grid;grid-template-columns:1fr 1fr;gap:6px}.metrics div{display:grid;gap:3px;font-size:12px;color:#647291}.metrics b{font-size:18px;color:#263d76}footer{margin:17px 3px;line-height:1.7}#err{color:#b33838}
+@media(max-width:750px){main{max-width:520px;padding:17px 12px}.panels{grid-template-columns:1fr;gap:12px}header span{display:none}section{padding:18px}h1{font-size:20px}#out{width:min(72%,260px);margin:25px auto 27px}.metrics{margin-top:16px}footer{display:block}}
+.follow{display:flex;align-items:center;gap:8px;cursor:pointer;margin:15px 0 0;color:#243c70;font-size:14px}.follow input{width:17px;height:17px;margin:0}.follow small{color:#596886;font-size:12px;margin-left:auto}
+
+#choices{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#choices canvas{width:min(60px,96%);height:auto;aspect-ratio:1}
+#choices button{min-width:0}
+.voice{background:#f2f5ff;border-radius:14px;padding:12px 14px;margin-top:16px}
+.voice .row{gap:5px}.voice button{padding:6px 10px;border-radius:9px;color:#fff;background:#354fab;font-size:13px}
+.voice small{color:#546688;display:block;margin-top:7px;overflow-wrap:anywhere}
+#clear{color:#3152ac;background:transparent;padding:4px}
+#voiceStatus{font-size:13px;line-height:1.4}
+meter{width:68px;height:13px}
+@media(max-width:420px){#choices{gap:3px}#choices button{font-size:12px}meter{display:none}.voice{padding:10px}}
+#action{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#action strong{margin-right:auto}
+#action button{background:white;color:#44547a;min-width:72px;border:1px solid #d6e1f8}
+#action button[aria-pressed=true]{color:white;background:#354fab;border-color:#354fab}
+#action button:hover{box-shadow:0 0 0 2px #bdcaf7}
+#voiceStatus{margin-top:8px}
+#source{font-size:13px;color:#44547a}
+#load{background:white;color:#304fa1;border:1px solid #cedbf8}
+#voiceControls{border-top:1px solid #dbe5fb;padding-top:9px}
+#voiceControls[hidden]{display:none}
+@media(max-width:420px){#action{gap:5px}#action button{padding:6px 10px;min-width:64px}.pill{font-size:11px}#mood{font-size:16px}}
+</style>
+<main>
+<header><h1><b>EH32</b>表情分层实验室</h1><span>ESP32-S3 · 240 × 240 · RGB565</span></header>
+<div class="panels">
+<section><div class="row"><h2 id="mood">平常 · 说话</h2><span class="pill">25 帧 / 秒 · 4.8 秒</span></div>
+<canvas id="out" width="240" height="240" aria-label="表情实时合成"></canvas>
+<input id="slider" type="range" min="0" max="119" step="1" value="0" aria-label="帧序号">
+<div class="controls"><button id="play">暂停</button><output id="time"></output><select id="speed" aria-label="播放速度"><option value=".25">0.25 倍</option><option value=".5">0.5 倍</option><option selected value="1">1 倍速</option><option value="1.5">1.5 倍</option></select></div>
+<div class="metrics"><div>共享图层总计<b id="common"></b></div><div>当前情绪数据<b id="current"></b></div></div></section>
+<section><div class="row"><h2>情绪</h2><span class="pill" id="count"></span></div><div id="choices"></div>
+<div class="voice">
+<div id="action" role="group" aria-label="动作"><strong>动作</strong><button id="quiet" aria-pressed="false">不说话</button><button id="speak" aria-pressed="true">说话</button></div>
+<div class="row" id="voiceControls"><span id="source">预设节奏</span><meter id="vu" title="嘴型开度" min="0" max="8" value="0"></meter><button id="clear" hidden>恢复预设</button><button id="load">选择音频</button></div>
+<input hidden type="file" id="file" accept="audio/*">
+<small id="voiceStatus" aria-live="polite">可导入本地语音，播放中切换情绪。音频仅在本机播放。</small>
+</div>
+<div class="label"><strong>图层开关</strong><button id="reset">全部显示</button></div><div id="layers"></div><label class="follow"><input type="checkbox" id="follow" checked>身体轻微跟随<small>关闭可对比原版</small></label></section>
+</div>
+<footer>浏览器按相同图层和动作表合成，边缘采样与开发板略有差异。显示的帧率为设计目标。<span id="err"></span></footer>
+</main>
+<script>
+const data=EMBED
+const $=id=>document.getElementById(id),assets=data.sprites
+const a=Uint8Array.from(atob(data.timeline),c=>c.charCodeAt(0)),dv=new DataView(a.buffer)
+const on=Array(6).fill(true),buttons=[],toggles=[]
+let mode=9,time=0,playing=true,speed=1,last=0
+const mouth0=assets.findIndex(s=>s.name==='talk0')
+const audio=new Audio()
+let ctx,analyser,samples,url='',envelope=0,level=0,filename=''
+const voice=data.voice
+const moodNames=[...data.names]
+moodNames[9]='平常';moodNames[1]='开心'
+let speaking=true
+const live=()=>!!url&&speaking
+function updateUI(){
+ $('mood').textContent=moodNames[mode]+(speaking?' · 说话':'')
+ $('quiet').setAttribute('aria-pressed',!speaking)
+ $('speak').setAttribute('aria-pressed',speaking)
+ $('source').textContent=live()?'本地语音':'预设节奏'
+ $('voiceControls').hidden=!speaking
+ $('voiceStatus').hidden=!speaking
+ $('action').style.marginBottom=speaking?'10px':'0'
+}
+function speak(value){
+ if(value===speaking)return
+ speaking=value
+ if(!value){
+  if(url)audio.pause()
+  time%=4800;$('slider').max=119;level=envelope=0
+ }else if(url){
+  time=audio.currentTime*1000
+  if(playing)startAudio()
+ }
+ last=0;updateUI();render()
+}
+const hint=$('voiceStatus').textContent
+function status(text){$('voiceStatus').textContent=text}
+function unload(){
+ audio.pause();audio.removeAttribute('src');audio.load()
+ if(url)URL.revokeObjectURL(url)
+ url='';level=envelope=0
+ $('clear').hidden=true;$('slider').max=119;status(hint)
+}
+function restore(){unload();time=0;choose(mode);play(true)}
+function error(){restore();status('无法播放，请换一段浏览器支持的 WAV 或 MP3 音频。')}
+function startAudio(){
+ const current=url
+ audio.playbackRate=speed
+ audio.play().catch(e=>{
+  if(current===url&&e.name!=='AbortError'){play(false);status('点击播放可试听音频。')}
+ })
+}
+async function loadVoice(file){
+ if(!file)return
+ try{
+  if(!ctx){
+   ctx=new AudioContext();analyser=ctx.createAnalyser();analyser.fftSize=2048
+   samples=new Float32Array(analyser.fftSize)
+   ctx.createMediaElementSource(audio).connect(analyser)
+   analyser.connect(ctx.destination)
+  }
+  await ctx.resume()
+  unload();speaking=true;time=0;choose(mode)
+  filename=file.name;url=URL.createObjectURL(file)
+  $('clear').hidden=false;status(filename+' · 按音量开合')
+  audio.src=url;updateUI();play(true)
+ }catch(e){error()}
+}
+function measure(){
+ if(!live()||!playing||audio.paused)return
+ analyser.getFloatTimeDomainData(samples)
+ let rms=0
+ for(const x of samples)rms+=x*x
+ rms=Math.sqrt(rms/samples.length)
+ const target=Math.min(1,Math.pow(Math.max(0,rms-.007)/.24,.65))
+ envelope+=(target-envelope)*(target>envelope?.86:.50)
+ level=Math.round(envelope*8)
+}
+const kib=n=>(n/1024).toFixed(1)+' KiB'
+function draw(canvas,m,frame,thumb=false){
+ const c=canvas.getContext('2d')
+ c.setTransform(1,0,0,1,0,0);c.fillStyle='#a5c9fc';c.fillRect(0,0,240,240)
+ let p=data.names.length*480+dv.getUint32(4*(120*m+frame),true),n=a[p++]
+ let fx,fy,fa
+ if(!thumb)$('vu').value=0
+ for(let i=0;i<n;i++,p+=10){
+  let s=assets[a[p]]
+  let x=dv.getInt16(p+1,true)/64,y=dv.getInt16(p+3,true)/64,r=dv.getInt16(p+5,true)/8192
+  let sx=a[p+7]/128,sy=a[p+8]/128
+  if(s.id===voice.face){fx=x;fy=y;fa=r}
+  if(!thumb&&!on[s.layer])continue
+  const active=!thumb&&speaking
+  if(s.layer===3){
+   if(m===9){
+    if(!active){s=assets[voice.rest];sx=sy=1}
+    else if(live()){s=assets[mouth0+level];sx=sy=1}
+    if(active)$('vu').value=s.id-mouth0
+   }else if(active){
+    const [bank,track,w,h]=voice.profiles[m]
+    const [op,width]=voice.tracks[track][frame],jaw=live()?level:op
+    s=assets[bank+jaw];$('vu').value=jaw
+    sx=w/128*(live()?1:width/128);sy=h/128
+    r=fa
+    x=fx+Math.cos(r)*voice.dx-Math.sin(r)*voice.dy
+    y=fy+Math.sin(r)*voice.dx+Math.cos(r)*voice.dy
+   }
+  }
+  c.save()
+  if(!thumb&&s.name==='body'&&!$('follow').checked)c.translate(s.cx*240/426,s.cy*240/426)
+  else{c.translate(x,y);c.rotate(r)}
+  c.scale(sx,sy)
+  c.globalAlpha=a[p+9]/255;c.drawImage(s.image,-s.w/2,-s.h/2);c.restore()
+ }
+}
+function render(){
+ const n=Math.floor(time/40)%120
+ draw($('out'),mode,n)
+ if(live()){
+  const duration=Number.isFinite(audio.duration)?audio.duration:0
+  $('slider').max=Math.ceil(duration*25)||1
+  $('slider').value=Math.floor(time/40)
+  $('time').textContent=(time/1000).toFixed(1)+' / '+duration.toFixed(1)+' 秒'
+ }else{
+  $('slider').value=n;$('time').textContent=(n/25).toFixed(2)+' / 4.80 秒'
+ }
+}
+function choose(m){
+ mode=m;last=0
+ if(live())time=audio.currentTime*1000
+ $('vu').value=0
+ updateUI();$('current').textContent=kib(data.sizes[m])
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',m===i))
+ render()
+}
+function play(v){
+ playing=v;last=0;$('play').textContent=v?'暂停':'播放'
+ if(live()){
+  if(v){if(audio.ended)audio.currentTime=0;startAudio()}
+  else audio.pause()
+ }
+}
+function loop(now){
+ if(playing){
+  const before=Math.floor(time/40)
+  if(live())time=audio.currentTime*1000
+  else if(last)time=(time+(now-last)*speed)%4800
+  if(before!==Math.floor(time/40)){measure();render()}
+ }
+ last=now;requestAnimationFrame(loop)
+}
+async function init(){
+ await Promise.all(assets.map(async s=>{s.image=new Image();s.image.src='data:image/png;base64,'+s.png;await s.image.decode()}))
+ $('common').textContent=kib(data.images);$('count').textContent=assets.length+' 张共享素材'
+ $('quiet').onclick=()=>speak(false);$('speak').onclick=()=>speak(true)
+ ;[9,0,1,2,3,4,5,6,7,8].forEach(i=>{
+  const name=moodNames[i]
+  const b=document.createElement('button'),cv=document.createElement('canvas')
+  cv.width=cv.height=240;b.dataset.mood=i;b.append(cv,name);buttons[i]=b;$('choices').append(b)
+  draw(cv,i,[0,1,0,8,9,0,4,19,3,12][i],true);b.onclick=()=>choose(i)
+ })
+ ;['脸和衣领','前发','眼眉','嘴巴','特效','后发'].forEach((name,i)=>{
+  const b=document.createElement('button');b.textContent=name;toggles[i]=b
+  b.setAttribute('aria-pressed',true);b.onclick=()=>{on[i]=!on[i];b.setAttribute('aria-pressed',on[i]);render()}
+  if(i===5)$('layers').insertBefore(b,toggles[1]);else $('layers').append(b)
+ })
+ $('reset').onclick=()=>{on.fill(true);toggles.forEach(b=>b.setAttribute('aria-pressed',true));render()}
+ $('follow').onchange=render
+ $('load').onclick=()=>$('file').click()
+ $('file').onchange=e=>{loadVoice(e.target.files[0]);e.target.value=''}
+ $('clear').onclick=restore
+ audio.onended=()=>{if(live()){play(false);level=envelope=0;time=audio.currentTime*1000;render()}}
+ audio.onerror=()=>{if(live()&&audio.error)error()}
+ audio.onloadedmetadata=()=>{if(live()){audio.playbackRate=speed;render()}}
+ $('speed').onchange=e=>{speed=Number(e.target.value);audio.playbackRate=speed}
+ $('play').onclick=()=>play(!playing)
+ $('slider').oninput=e=>{play(false);time=40*Number(e.target.value);if(live()){audio.currentTime=time/1000;level=envelope=0}render()}
+ document.addEventListener('visibilitychange',()=>{last=0})
+ choose(9);requestAnimationFrame(loop)
+}
+init().catch(e=>{$('err').textContent=e.message})
+</script></html>
