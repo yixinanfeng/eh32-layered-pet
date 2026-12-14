@@ -64,6 +64,20 @@ static int64_t paint(unsigned from,unsigned clip,uint32_t ms,int speech){
     if(panel&&sent)wait_dma();
     return cpu;
 }
+// Sample the original 25 Hz timeline at 15 Hz without accumulating rounding error.
+enum { DISPLAY_FPS=15, DISPLAY_FRAMES=EH_MS*DISPLAY_FPS/1000 };
+static int64_t display_slot(int64_t elapsed_us){
+    return elapsed_us*DISPLAY_FPS/1000000;
+}
+static void wait_next_frame(int64_t origin,int64_t slot){
+    int64_t deadline=origin+((slot+1)*1000000+DISPLAY_FPS-1)/DISPLAY_FPS;
+    // A tick can wake us early. Recheck the clock before painting another frame.
+    do {
+        int64_t remaining=deadline-esp_timer_get_time();
+        TickType_t ticks=remaining>0?remaining*configTICK_RATE_HZ/1000000:0;
+        vTaskDelay(ticks?ticks:1);
+    } while(esp_timer_get_time()<deadline);
+}
 void app_main(void){
     void *cache=heap_caps_malloc(eh_cache(),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     if(!cache||eh_init(cache,eh_cache())){
@@ -100,9 +114,7 @@ void app_main(void){
         for(int i=0;i<n;i++)eh_remote_byte(&remote,bytes[i],now);
         uint32_t elapsed=eh_remote_step(&remote,now);
         paint(elapsed<EH_BLEND_MS?remote.from:remote.clip,remote.clip,elapsed%EH_MS,EH_SILENT);
-        int64_t rest=40000-(esp_timer_get_time()-start);
-        TickType_t ticks=rest>0?pdMS_TO_TICKS((rest+999)/1000):0;
-        vTaskDelay(ticks?ticks:1);
+        wait_next_frame(origin,display_slot(start-origin));
     }
 #else
     unsigned from=EH_NEUTRAL,clip=EH_NEUTRAL; int speech=EH_SCRIPTED;
@@ -110,20 +122,17 @@ void app_main(void){
         int64_t start=esp_timer_get_time(),sum=0,cpu=0,peak=0;
         int frames=0,over=0;transferred=windows=0;
         for(;;){
-            int64_t now=esp_timer_get_time(),slot=(now-start)/40000;
-            if(slot>=EH_FRAMES)break;
-            cpu+=paint(clip>=EH_LOOK&&clip<=EH_ASLEEP?clip:from,clip,slot*40,speech);
+            int64_t now=esp_timer_get_time(),slot=display_slot(now-start);
+            if(slot>=DISPLAY_FRAMES)break;
+            cpu+=paint(clip>=EH_LOOK&&clip<=EH_ASLEEP?clip:from,clip,slot*1000/DISPLAY_FPS,speech);
             const int64_t elapsed=esp_timer_get_time()-now;
             frames++;sum+=elapsed;
             if(elapsed>peak)peak=elapsed;
-            if(elapsed>40000)over++;
-            // Use a monotonic clock. Skip overdue slots instead of delaying the whole loop.
-            int64_t remain=start+(slot+1)*40000-esp_timer_get_time();
-            TickType_t ticks=remain>0?pdMS_TO_TICKS((remain+999)/1000):0;
-            vTaskDelay(ticks?ticks:1);
+            if(elapsed*DISPLAY_FPS>1000000)over++;
+            wait_next_frame(start,slot);
         }
-        if(frames>0)ESP_LOGI(TAG,"id=%u speak=%d frames=%d/120 render_us=%d total_us=%d peak_us=%d over40=%d",
-          clip,speech==EH_SCRIPTED,frames,(int)(cpu/frames),(int)(sum/frames),(int)peak,over);
+        if(frames>0)ESP_LOGI(TAG,"id=%u speak=%d frames=%d/%d render_us=%d total_us=%d peak_us=%d over_budget=%d",
+          clip,speech==EH_SCRIPTED,frames,DISPLAY_FRAMES,(int)(cpu/frames),(int)(sum/frames),(int)peak,over);
         ESP_LOGI(TAG,"pixels=%u windows=%u",transferred,windows);
         from=clip;
         if(speech==EH_SCRIPTED)speech=EH_SILENT;
