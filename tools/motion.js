@@ -1,5 +1,5 @@
 // Timelines use the 426 unit drawing grid. Local sprites follow the head unless marked fixed.
-const names=['微笑','大笑','心动','犯困','惊讶','思考','委屈','生气','眨眼','说话','害羞','星星眼','嘟嘴','偷笑','感动']
+const names=['微笑','大笑','心动','犯困','惊讶','思考','委屈','生气','眨眼','说话','害羞','星星眼','嘟嘴','偷笑','感动','无语','嫌弃','害怕','馋嘴','聆听']
 const clamp=x=>Math.max(0,Math.min(x,1))
 const sm=q=>(q=clamp(q),q*q*(3-2*q))
 const step=(t,l,r)=>sm((t-l)/(r-l))
@@ -47,6 +47,26 @@ function pose(m,t){
  case 6: y=1+3*w+1.35*sin(8*ph);tilt=.023*v;break
  case 7: x=3.4*sin(14*ph)*swell;y=4*swell-3*q;tilt=-.028*swell;break
  case 8: tilt=.04+.024*v;y=-6-3*v;break
+ case 15:{
+  // Freeze, sink a beat late, then look up again.
+  const sink=span(.48,1.32,3.57,4.56)
+  y=1+7*sink+.65*air;tilt=.024*sink+.004*u
+  b=span(2.71,2.91,3.02,3.32)
+  break
+ }
+ case 16: x=-3*swell;tilt=-.061-.023*v;y=-3-3*swell+air;break
+ case 17: x=2.4*sin(17*ph);y=-3-5*q+1.7*sin(13*ph);tilt=.018*w;break
+ case 18:
+  glance=6*cos(ph-.14);tilt=.049*cos(ph-.37);x=4*cos(ph-.32)
+  y=1.7*air-5*swell;b=blink(1.83)+blink(4.15)
+  break
+ case 19:{
+  const lean=span(.12,.77,1.48,2.37)+span(2.51,3.16,3.74,4.65)
+  const nod=span(1.31,1.66,1.72,2.07)+.75*span(1.95,2.21,2.24,2.56)+span(3.67,4.02,4.06,4.44)
+  tilt=-.125-.11*lean+.009*v;x=-6-5*lean
+  y=-2+1.35*air+9*nod;b=blink(1.5)+blink(3.84)
+  break
+ }
  case 10: // Avert the gaze and tuck the chin.
   glance=-4.5+3.5*swell;tilt=.058+.028*u;y=4+4*swell+air;break
  case 11: tilt=.032*v;y=-4-6*q+air;break
@@ -78,7 +98,7 @@ function torso(m,t,sprite){
   const src=Array.from({length:120},(_,i)=>pose(m,i/25))
   const mean=key=>src.reduce((sum,p)=>sum+p[key],0)/120
   const mx=mean('x'),my=mean('bodyY'),mr=mean('tilt')
-  const gain=[.20,.24,.21,.16,.17,.16,.19,.19,.20][m]??.18
+  const gain=m===19 ? .1 : ([.20,.24,.21,.16,.17,.16,.19,.19,.20][m]??.18)
   const smooth=(i,key)=>[1,4,6,4,1].reduce((s,k,j)=>s+k*src[(i+120-j)%120][key],0)/16
   tracks.set(m,src.map((_,i)=>({
    x:gain*(smooth(i,'x')-mx),
@@ -120,6 +140,9 @@ function frame(m,t,bank){
  add('curl',.8*hair,-3.1*hair,1,1,.058*hair)
  add('cap');add('face');add('hair')
  if([2,7,13].includes(m))add('pink',0,0,1,1,0,.79+.18*w)
+ if(m===15)add('gloom',0,4*swell,1,1,0,.88+.1*u)
+ if(m===17)add('chill',0,0,1,1,0,.78+.18*v)
+ if(m===18)add('pink')
  if(m===10)add('flush',0,0,1,1,0,.86+.14*swell)
  if(m===12)add('chipmunk',0,0,1+.035*swell,1+.12*swell)
  for(let r of [-1,1]){
@@ -133,9 +156,20 @@ function frame(m,t,bank){
     add(label+(up?'up':'side')+dir,(g-dir)*.85,-2.8*(lift-(up?1:0)))
    }
   }
-  if(m!==2)add(label+'brow',0,-lift*2+r*turn*1.6+b+(m===7?7:m===12?4:0),1,1,m===7?-r*.74:m===12?-r*.38:m===6||m===10||m===14?r*.25:0)
+  if(m===15)add(label+'brow',0,9,1.45,1,-r*.22)
+  else if(m===16)add(label+'brow',0,r*6-3*swell,1.35,1,-.4)
+  else if(m!==2&&m!==17)add(label+'brow',0,-lift*2+r*turn*1.6+b+(m===7?7:m===12?4:0),1,1,m===7?-r*.74:m===12?-r*.38:m===6||m===10||m===14?r*.25:0)
+  if((m===18||m===19)&&b>.78){
+   add(label+'lid9')
+   continue
+  }
   switch(m){
    case 0:case 5:case 6:case 9:open();break
+   case 15:add(label+'blank',0,b*5,1,1-.8*b);break
+   case 16:add(label+'sideEye',2*swell,4*b,1,1-.85*b);break
+   case 17:add(label+'panic',0,0,1+.04*w,1+.04*w-.84*b);break
+   case 18:add(label+'hungry',glance,-3-2*swell+5*b,1,1-.89*b);break
+   case 19:add(label+'focus',4-r,4*b-1,1,1-.9*b);break
    case 10:add(label+'bashful',glance,4*b,1,1-.86*b);break
    case 11:add(label+'dazzle',0,-q,1+.05*q,(1+.05*q-.87*b),.05*w);break
    case 12:add(label+'sulk',glance*.5,3*b,1,1-.8*b);break
@@ -160,6 +194,16 @@ function frame(m,t,bank){
   }
  }
  switch(m){
+  case 15:add('flatLip',0,2*q,1-.23*q,1,.065*q);break
+  case 16:add('sneer',3,0,1,1,-.12*swell);break
+  case 17:add('gasp',0,0,1,.84+.25*w);break
+  case 18:{
+   const phase=(t+.54)%2.4
+   const index=Math.round(9*step(phase,.24,1.36))
+   add(index>0&&index<9?'lick'+index:'lick',0,-swell)
+   break
+  }
+  case 19:add('small',0,0,1.3,1);break
   case 10:add('timid0',-2,1,.94,1+.1*w);break
   case 11:add('laugh',0,0,.85,.65+.24*k);break
   case 12:add('purse0',2*u,0,1+.15*swell,1+.18*swell);break
@@ -196,6 +240,37 @@ function frame(m,t,bank){
  if(m===1||m===8){
   fx('star',56+5*u,125+6*v,.86+.23*w,.8+.19*w)
   fx('star',360+5*u,120-6*v,.86-.23*w,.8-.19*w)
+ }
+ if(m===15){
+  const h=109+3*v
+  fx('ellipsis',302,h,1)
+  for(let i=0;i<3;i++){
+   const beat=span(.2+i*.35,.45+i*.35,.53+i*.35,.81+i*.35)
+   fx('thought',278+i*24,h-5-5*beat,.89+.21*beat)
+  }
+ }
+ if(m===17)fx('sweat',338+3*v,205+12*w,.85+.12*v)
+ if(m===18){
+  const stretch=.5+.5*sin(2*ph-.8)
+  add('drool',0,6*(stretch-.5),1,.75+.5*stretch)
+  const foodX=213+98*cos(ph),foodY=91+10*cos(2*ph)
+  fx('rice',foodX,foodY,1)
+  for(const side of [-1,1]){
+   const heat=sin(5*ph+side)
+   fx('steam',foodX+side*10+heat,foodY-31-2*heat,.82+.1*heat,.78+.2*heat)
+  }
+  for(let i=1;i<=2;i++){
+   fx('puffCloud',foodX-i*12*cos(ph),foodY+33+i*14,.96-i*.22)
+  }
+ }
+ if(m===19){
+  // Fingers stay at the ear while the forearm rises independently.
+  const cup=span(.05,.64,1.41,2.38)+span(2.55,3.07,3.72,4.54)
+  add('cupEar',-6-2*cup,6-8*cup,1,1,.08-.14*cup)
+  for(let i=0;i<3;i++){
+   const pulse=.5+.5*cos(4*ph+i*1.28)
+   fx('listenWave',351+i*20,196-i*6,.66+i*.27+.12*pulse,.5+.5*pulse,-.25)
+  }
  }
  if(m===13)add('sleeve',2*u,8-12*swell+1.5*w,1,1,.08*v)
  if(m===14){

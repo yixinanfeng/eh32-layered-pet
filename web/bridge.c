@@ -1,11 +1,15 @@
 #include "director.h"
+#include <stdlib.h>
 #include <string.h>
 #define API(name) __attribute__((export_name(name)))
-static uint32_t cache[1280*1024/4];
+static void *cache;
 static uint16_t screen[EH_W*EH_H],history[EH_W*EH_H],strip[EH_W*EH_STRIP];
 static EHRect rects[EH_BANDS];
 
-API("init") int start(void){return eh_init(cache,sizeof(cache));}
+API("init") int start(void){
+    if(!cache)cache=malloc(eh_cache());
+    return eh_init(cache,eh_cache());
+}
 API("pixels") uint16_t *pixels(void){return screen;}
 API("rects") EHRect *rectangles(void){return rects;}
 API("invalidate") void invalidate(void){eh_refresh_reset();}

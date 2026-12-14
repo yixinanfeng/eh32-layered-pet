@@ -142,6 +142,39 @@ const art=body=>grp(210,282,0,.413,.413,()=>{c.translate(-878,-930);body()})
 // Special expressions share the face grid and the original lash colour.
 function specialEyes(add,x,y,side){
  const atEye=(name,paint)=>add(name,()=>grp(x,y,.065,side<0?.94:1,1,paint))
+ atEye('blank',()=>{
+  path('M-29 -5 H29 L23 12 Q4 17 -24 10Z','#fcfbff')
+  path('M-10 -4 H10 V4 Q10 13 0 13 Q-10 13 -10 4Z',ink)
+  stroke('M-31 -6 H31',ink,8)
+  stroke('M-23 13 Q-6 18 22 15','#65567b',3.2)
+  stroke('M-18 21 L8 23','#b08395',2.5)
+ })
+ atEye('sideEye',()=>grp(0,1,side<0?.22:-.12,1,1,()=>{
+  path('M-27 -7 Q-3 -1 26 -9 Q20 22 -6 16 Q-22 14 -27 -7Z','#fff',ink,3)
+  clip('M-26 -7 Q-3 -1 26 -9 V20 H-26Z',()=>{
+   oval(11,-1,13,16,ink);dot(14,3,3,'#eefaff')
+  })
+  stroke('M-28 -8 Q-1 -1 27 -10 L32 -14',ink,7)
+ }))
+ atEye('panic',()=>{
+  oval(0,1,30,33,ink);oval(0,2,26,28,'#f9fcff')
+  dot(-side*4,2,8,ink);dot(-side*4-2,0,2,'white')
+  stroke('M-23 -29 Q-2 -46 20 -32',ink,3)
+ })
+ atEye('hungry',()=>{
+  // Round highlights only. The raised pupils track the rice bowl.
+  oval(0,0,27,30,ink)
+  oval(0,1,23,26,gy(-26,28,'#29356a','#5473b0','#9bbef3'))
+  oval(-side*3,-6,16,18,'#202e57')
+  dot(-8,-13,8,'#fff');dot(10,-7,4.5,'#fff')
+  oval(1,17,10,4.7,'#c6ebff',.1)
+  stroke('M-29 -13 Q-4 -38 27 -15',ink,6)
+ })
+ atEye('focus',()=>{
+  oval(0,1,26,31,ink);oval(0,2,22,27,gy(-24,27,'#213963','#6189cd','#97ebec'))
+  oval(6-side*2,-4,14,19,ink);dot(-3,-12,8,'white');dot(15,6,4,'#fff')
+  stroke('M-28 -16 Q-7 -36 27 -18',ink,7)
+ })
  atEye('bashful',()=>{
   // Low, averted gaze, partially covered by the upper lid.
   clip('M-31 -6 Q-2 -11 29 -12 V33 H-31Z',()=>{
@@ -195,6 +228,70 @@ function specialEyes(add,x,y,side){
  })
 }
 function expressionProps(){
+ asset('flatLip',3,()=>stroke('M190 326 H230',lips,4.5))
+ asset('sneer',3,()=>stroke('M195 330 Q215 315 226 326 L231 320',lips,4))
+ asset('gasp',3,()=>draw('M194 334 L198 316 L205 320 L211 314 L218 321 L224 318 L229 337 Q212 327 194 334Z','#bb6271',lips,3))
+ // The tongue retracts into the same smile at either end of a lick.
+ for(let i=0;i<=8;i++)asset(i?'lick'+i:'lick',3,()=>grp(211,325,.055,1,1,()=>{
+  draw('M-22 -7 Q-1 3 22 -7 Q18 14 0 13 Q-17 12 -22 -7Z','#953e56',lips,3.3)
+  const extension=sin(pi*i/9)
+  grp(0,6,-.94+1.75*i/9,1,.18+.82*extension,()=>{
+   draw('M-10 1 C-11 -11 -9 -23 1 -23 Q14 -22 10 -5 Q10 6 0 6 Q-7 6 -10 1Z','#ff8197',lips,2.8)
+   stroke('M-4 -15 Q-3 -18 1 -18','#ffd3d1',3)
+  })
+ }))
+ asset('gloom',4,()=>{
+  path('M119 249 Q202 233 301 255 V304 H119Z',gy(244,301,'#675cbbad','#949acc00'))
+  for(const [x,y,h] of [[119,184,43],[132,180,65],[145,187,50],[158,192,33]]){
+   stroke('M'+x+' '+y+' v'+h,gy(y,y+h,'#1d204e','#49456e'),6)
+  }
+ })
+ asset('chill',4,()=>path('M125 242 Q198 227 300 251 L293 309 L128 296Z',gy(241,304,'#5866bfad','#7c99de00')))
+ asset('sweat',4,()=>grp(213,213,0,1,1,()=>{
+  draw('M0 -21 Q23 15 0 16 Q-22 13 0 -21Z','#75ceff','#335796',3)
+  oval(-4,6,3,5,'white')
+ }))
+ asset('drool',4,()=>{
+  draw('M191 324 Q198 325 198 333 Q198 338 200 341 Q201 352 190 349 Q185 347 188 341 Q193 336 191 324Z','#a3e2ff','#4c81b5',2.2)
+  dot(192,345,2.6,'white')
+ })
+ // A blue porcelain rim separates the mound of rice from the bowl at small sizes.
+ asset('rice',4,()=>grp(213,213,0,1,1,()=>{
+  draw('M-44 7 C-58 -7 -49 -30 -31 -32 C-23 -50 5 -51 15 -38 C33 -44 49 -26 45 -12 C62 8 42 31 25 29 C11 42 -14 39 -22 30 Q-50 31 -44 7Z','#ffebcf',navy,4)
+  oval(0,24,25,4,'#e7c4af')
+  draw('M-12 15 H12 V24 Q0 28 -12 24Z','#6695d9',navy,3)
+  draw('M-31 0 Q-32 -10 -24 -12 Q-24 -19 -15 -18 Q-10 -26 -3 -21 Q5 -27 11 -20 Q21 -22 22 -14 Q31 -13 31 0Z','#fffef8','#a8846c',2.7)
+  stroke('M-20 -7 l4 -3 M-7 -15 l4 2 M4 -7 l4 -3 M15 -14 l3 3','#dcc9a9',2.8)
+  draw('M-32 -3 Q0 1 32 -3 Q27 21 0 22 Q-27 21 -32 -3Z',gy(0,23,'#86d6ff','#3975cf'),navy,3.6)
+  stroke('M-27 3 Q0 7 27 3','#f7ffff',3)
+  for(const x of [-14,0,14])oval(x,x?11:13,2.5,4,'#f0fbff',x*.04)
+ }))
+ asset('steam',4,()=>grp(213,213,0,1,1,()=>{
+  stroke('M0 6 C-7 1 6 -1 0 -7','#c27549',3.6)
+ }))
+ asset('thought',4,()=>dot(213,213,8,navy))
+ asset('puffCloud',4,()=>{dot(213,213,9,navy);dot(213,213,6,paper)})
+ asset('ellipsis',4,()=>grp(213,213,0,1,1,()=>{
+  draw('M-54 0 Q-54 -30 -19 -30 H20 Q54 -30 54 -1 Q54 27 20 27 H-8 L-31 40 L-26 26 Q-54 23 -54 0Z',paper,navy,4)
+ }))
+ // The palm faces the sound, with the thumb beside the cheek.
+ asset('cupEar',4,()=>grp(341,287,0,1,1,()=>{
+  draw('M-18 41 L23 38 Q44 74 56 150 L-11 151 Q-4 99 -18 41Z',gy(40,129,hair,shadow),line,5)
+  stroke('M24 81 Q35 111 35 136',sky,6)
+  // The curled fingertips curve toward the hair.
+  const hand='M-13 46 Q-19 24 -27 16 C-35 5 -29 -3 -21 1 L-11 9 Q0 5 -1 -11 L-18 -24 C-30 -34 -21 -43 -10 -38 L2 -33 L-4 -39 Q-10 -51 2 -49 L19 -38 Q32 -37 37 -18 Q45 4 26 28 L23 46Z'
+  draw(hand,gy(-46,45,'#fff9ed','#ffe5d9','#ffb4a8'),line,5)
+  stroke('M2 -33 Q15 -26 16 -16 M19 -38 Q29 -26 29 -16 M-9 10 Q-2 12 0 24','#cd797c',3.2)
+  path('M-3 5 Q15 -3 17 -14 Q23 8 7 24Z','#ffaf9d')
+  stroke('M6 22 Q22 4 19 -6','#d7837d',3)
+  draw('M-21 37 Q2 46 27 33 L34 64 Q14 79 -18 69Z',paper,line,4)
+  stroke('M-12 59 Q6 64 26 54',pale,5)
+  dot(17,54,5,navy);dot(16,53,3,sky)
+ }))
+ asset('listenWave',4,()=>grp(213,213,0,1,1,()=>{
+  stroke('M-5 -20 Q8 0 -5 20',navy,13)
+  stroke('M-5 -20 Q8 0 -5 20','#83ffec',7)
+ }))
  asset('flush',4,()=>{
   // A soft bridge of colour across the nose and deeper red on each cheek.
   clip('M121 287 Q207 277 301 301 Q292 341 263 348 L150 344 Q120 321 121 287Z',()=>{
@@ -328,6 +425,12 @@ function create(){
    path(d,gy(top,bot,'#aa5360','#df7882'))
    clip(d,()=>oval(1,bot+1,r*.86,(bot-top)*.46,'#ffa1aa'))
    stroke(d,lips,3.6)
+ }))
+ // Flat, clipped delivery for the deadpan expression.
+ for(let n=0;n<=8;n++)asset('deadpan'+n,3,()=>grp(210,325,.055,1,1,()=>{
+  if(!n){stroke('M-19 0 H19',lips,4);return}
+  const h=n*1.5
+  draw('M-17 -2 H17 Q18 '+h+' 12 '+h+' H-12 Q-18 '+h+' -17 -2Z',gy(-2,h,'#863c54','#f19398'),lips,3)
  }))
  expressionLips()
  return parts

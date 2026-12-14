@@ -100,6 +100,6 @@ void app_main(void){
         ESP_LOGI(TAG,"pixels=%u windows=%u",transferred,windows);
         from=clip;
         if(speech==EH_SCRIPTED)speech=EH_SILENT;
-        else{speech=EH_SCRIPTED;clip=(clip+1)%eh_count();}
+        else{clip=(clip+1)%eh_count();speech=clip==EH_LISTEN?EH_SILENT:EH_SCRIPTED;}
     }
 }

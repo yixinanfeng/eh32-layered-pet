@@ -101,6 +101,14 @@ footer{margin:18px 0;font-size:12px}
  .transport #play{width:36px;height:36px}.follow small{font-size:11px}
  .follow{font-size:13px}.card,.deck{padding:11px}#voiceControls{flex-wrap:wrap}
 }
+#choices button[data-mood="19"]{background:#def7f3;color:#10645c}
+#choices button[data-mood="19"][aria-pressed=true]{box-shadow:inset 0 0 0 2px #16877c}
+#listenHint{margin-top:12px;color:#10645c}
+.stage.listening{background:linear-gradient(#9bdfdd,#dcf7f6 85%)}
+.listening #mood{color:#11605b}
+.listening #mood:before{width:3px;height:16px;margin:0 6px;border-radius:3px;background:#148780;box-shadow:-5px 0 #148780,5px 0 #148780}
+#endListen{margin-right:auto;color:white;background:#116c68;border-radius:18px;font-weight:600}
+@media(max-width:370px){#endListen{padding:8px}.listening .row{gap:5px}}
 </style>
 <main>
 <header><h1><b class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="currentColor" stroke="none"/><path d="M7 24V11L15 15Q20 13 25 15L33 11V24Q33 31 20 31T7 24Z M15 21v2M25 21v2" stroke="white" stroke-width="2.6"/></svg>EH32</b>表情分层实验室</h1><span>ESP32-S3 · 240 × 240 · RGB565</span></header>
@@ -118,7 +126,7 @@ footer{margin:18px 0;font-size:12px}
  <circle cx="390" cy="56" r="4"/><circle cx="56" cy="211" r="4"/><circle cx="461" cy="180" r="5"/>
  </g>
 </svg>
-<div class="row"><h2 id="mood">平常 · 说话</h2><button class="icon" id="expand" title="全屏预览" aria-label="全屏预览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4V9M15 4H20V9M4 15V20H9M15 20H20V15"/></svg></button></div>
+<div class="row"><h2 id="mood" aria-live="polite">平常 · 说话</h2><button id="endListen" hidden>结束聆听</button><button class="icon" id="expand" title="全屏预览" aria-label="全屏预览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4V9M15 4H20V9M4 15V20H9M15 20H20V15"/></svg></button></div>
 <canvas id="out" width="240" height="240" aria-label="表情实时合成"></canvas></div>
 <div class="deck">
 <input id="slider" type="range" min="0" max="119" step="1" value="0" aria-label="帧序号">
@@ -132,6 +140,7 @@ footer{margin:18px 0;font-size:12px}
 <div class="card">
 <div id="action" role="group" aria-label="动作"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M8 5v14M13 2v20M18 7v10M23 10v4"/></svg>语音动作</h2><button id="quiet" aria-pressed="false">不说话</button><button id="speak" aria-pressed="true">说话</button></div>
 <div class="row" id="voiceControls"><span id="source">预设节奏</span><meter id="vu" title="嘴型开度" min="0" max="8" value="0"></meter><button id="clear" hidden>恢复预设</button><button id="load"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3M7 8L12 3L17 8M4 15V21H20V15"/></svg>选择音频</button></div>
+<div id="listenHint" hidden>正在聆听 · 再点「聆听」恢复之前的表情。仅演示动作，不录音。</div>
 <input hidden type="file" id="file" accept="audio/*">
 <small id="voiceStatus" aria-live="polite">可导入本地语音，播放中切换情绪。音频仅在本机播放。</small>
 </div>
@@ -154,9 +163,13 @@ let ctx,analyser,samples,url='',pcm,level=0,filename=''
 
 const moodNames=[...data.names]
 moodNames[9]='平常';moodNames[1]='开心'
+const LISTEN=19
+let beforeListen=null
 let speaking=true
 const live=()=>!!url&&speaking
 function updateUI(){
+ $('listenHint').hidden=$('endListen').hidden=mode!==LISTEN
+ $('out').closest('.stage').classList.toggle('listening',mode===LISTEN)
  $('mood').textContent=moodNames[mode]+(speaking?' · 说话':'')
  $('quiet').setAttribute('aria-pressed',!speaking)
  $('speak').setAttribute('aria-pressed',speaking)
@@ -197,6 +210,7 @@ function startAudio(){
 async function loadVoice(file){
  if(!file)return
  try{
+  if(mode===LISTEN)pick(LISTEN)
   if(!ctx){
    ctx=new AudioContext();analyser=ctx.createAnalyser();analyser.fftSize=Math.min(8192,2**Math.ceil(Math.log2(ctx.sampleRate*.04)))
    samples=new Float32Array(analyser.fftSize)
@@ -272,6 +286,27 @@ function setAuto(v){
  $('demo').textContent=v?'结束连播':'情绪连播'
  $('smooth').disabled=v
 }
+function pick(m){
+ if(auto)setAuto(false)
+ if(mode===LISTEN){
+  queued=null
+  const previous=beforeListen
+  beforeListen=null
+  if(playing!==previous.playing)play(previous.playing)
+  time=previous.time;last=0
+  elapsed=400
+  choose(m===LISTEN?previous.mode:m)
+  speak(previous.speaking)
+ }else if(m===LISTEN){
+  queued=null
+  beforeListen={mode,speaking,playing,time}
+  speak(false)
+  time=0;last=0
+  elapsed=400
+  choose(LISTEN)
+  play(true)
+ }else choose(m)
+}
 function choose(m){
  if(auto)setAuto(false)
  if(!playing||!$('smooth').checked){
@@ -324,12 +359,21 @@ async function init(){
  pixels=new Uint16Array(engine.memory.buffer,engine.pixels(),57600)
  rects=new Int32Array(engine.memory.buffer,engine.rects(),48)
  $('common').textContent=kib(data.images);$('count').textContent=data.count+' 张共享素材'
- $('quiet').onclick=()=>speak(false);$('speak').onclick=()=>speak(true)
+ function setSpeech(value){
+  if(mode===LISTEN){
+   beforeListen.speaking=value
+   pick(LISTEN)
+  }else speak(value)
+ }
+ $('endListen').onclick=()=>pick(LISTEN)
+ $('quiet').onclick=()=>setSpeech(false);$('speak').onclick=()=>setSpeech(true)
  ;[9,...moodNames.map((_,i)=>i).filter(i=>i!==9)].forEach(i=>{
   const name=moodNames[i]
   const b=document.createElement('button'),cv=document.createElement('canvas')
   cv.width=cv.height=240;b.dataset.mood=i;b.append(cv,name);buttons[i]=b;$('choices').append(b)
-  engine.render(i,i,([0,1,0,8,9,0,4,19,3,12,5,8,24,19,7][i]??0)*40,400,63,-2,1,0);paint(cv);b.onclick=()=>choose(i)
+  const frame=[0,1,0,8,9,0,4,19,3,12,5,8,24,19,7,33,24,8,66,24][i]??0
+  engine.render(i,i,frame*40,400,63,-2,1,0)
+  paint(cv);b.onclick=()=>pick(i)
  })
  ;['脸和衣领','前发','眼眉','嘴巴','特效','后发'].forEach((name,i)=>{
   const b=document.createElement('button');b.textContent=name;toggles[i]=b
@@ -342,6 +386,7 @@ async function init(){
  $('hold').onchange=render
  $('smooth').onchange=()=>{if(!$('smooth').checked){elapsed=400;queued=null;render()}}
  $('demo').onclick=()=>{
+  if(mode===LISTEN)pick(LISTEN)
   setAuto(!auto)
   if(auto){if(!live())time=0;play(true)}
   render()

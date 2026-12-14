@@ -28,7 +28,7 @@ async function main(){
    let x=i%width,y=i/width|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)
   }
   // Use one mouth rectangle so changing the audio level cannot move the anchor.
-  if(/^(talk|round|down|timid|grin|purse|tremble)[0-8]$/.test(part.name)){x0=104;x1=132;y0=176;y1=197}
+  if(/^(talk|round|down|deadpan|timid|grin|purse|tremble)[0-8]$/.test(part.name)){x0=104;x1=132;y0=176;y1=197}
   let w=x1-x0+3,h=y1-y0+3,px=[],png=Buffer.alloc(4*w*h)
   if(w>255||h>255||w<3||h<3)throw Error(part.name+" dimensions "+w+"x"+h)
   for(let y=y0-1;y<=y1+1;y++)for(let x=x0-1;x<=x1+1;x++){
