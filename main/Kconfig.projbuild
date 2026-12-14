@@ -1,0 +1,6 @@
+config EH32_HERMES
+    bool "Drive EH32 from Hermes over the ESP-IDF console"
+    default n
+    help
+        Replace the benchmark loop with a nonblocking serial state receiver.
+        Use a UART console at 115200 baud connected to the local bridge.

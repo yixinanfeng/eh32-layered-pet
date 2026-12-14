@@ -7,3 +7,5 @@
 .DS_Store
 *.o
 *.log
+
+__pycache__/

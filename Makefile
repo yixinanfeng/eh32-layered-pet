@@ -3,11 +3,12 @@ CFLAGS ?= -std=c11 -Wall -Wextra -Werror -O3
 build/test: main/eh.c main/eh.h main/assets.inc main/voices.inc main/rig.inc host/test.c
 	mkdir -p build
 	$(CC) $(CFLAGS) -Imain main/eh.c host/test.c -lm -o $@
-test: build/test build/compose build/refresh build/voice
+test: build/hermes build/test build/compose build/refresh build/voice
 	./build/test
 	./build/compose
 	./build/refresh
 	./build/voice
+	./build/hermes
 frames: build/test
 	./build/test build
 assets:
@@ -32,3 +33,7 @@ sequence: build/refresh
 build/voice: main/speech.h host/voice.c
 	mkdir -p build
 	$(CC) $(CFLAGS) -Imain host/voice.c -lm -o $@
+
+build/hermes: main/hermes.h main/eh.h main/director.h host/hermes.c
+	mkdir -p build
+	$(CC) $(CFLAGS) -Imain host/hermes.c -o $@

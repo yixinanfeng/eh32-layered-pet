@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Hermes · EH32 桌宠</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,#273553,#10172b 76%);color:#f2f6ff;font:15px system-ui,sans-serif}
+main{width:min(92vw,420px);text-align:center;padding:24px 16px}
+header,footer{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#a7b6d3}
+b{letter-spacing:.1em;color:#eef3ff}
+#link{color:#ffc98b}
+#link.live{color:#7de8ce}
+canvas{display:block;width:min(70vw,310px,50svh);margin:42px auto 32px;border-radius:50%;box-shadow:0 0 0 6px #10172b,0 0 0 7px #55678d,0 20px 46px #040c2066}
+h1{font-size:23px;letter-spacing:.04em;margin:0 0 10px}
+p{font-size:14px;color:#b1c1e2;margin:0 0 36px}
+footer{border-top:1px solid #ffffff24;padding-top:16px}
+button{background:#ffffff0a;border:1px solid #ffffff35;border-radius:16px;color:inherit;cursor:pointer;padding:6px 12px}
+button:hover{color:white;background:#ffffff20}
+</style>
+<main>
+<header><b>EH32 × Hermes</b><span id="link">连接中</span></header>
+<canvas width="240" height="240" aria-label="桌宠动画"></canvas>
+<h1 aria-live="polite">正在唤醒</h1>
+<p>只同步动作状态，聊天内容留在 Hermes</p>
+<footer><span id="last">尚未收到事件</span><button type="button">全屏显示</button></footer>
+</main>
+<script>
+const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d')
+const title=document.querySelector('h1'), link=document.querySelector('#link')
+const button=document.querySelector('button')
+button.hidden=!document.fullscreenEnabled
+button.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
+document.onfullscreenchange=()=>button.textContent=document.fullscreenElement?'退出全屏':'全屏显示'
+
+async function start(){
+ let engine
+ const wasm=await (await fetch('/engine.wasm')).arrayBuffer()
+ engine=(await WebAssembly.instantiate(wasm,{wasi_snapshot_preview1:{random_get:(p,n)=>{
+   crypto.getRandomValues(new Uint8Array(engine.memory.buffer,p,n));return 0
+ }}})).instance.exports
+ engine._initialize()
+ if(engine.init())throw Error('素材初始化失败')
+ const pixels=new Uint16Array(engine.memory.buffer,engine.pixels(),57600)
+ const image=ctx.createImageData(240,240)
+ let state='ready', clip=9, from=9, target=9, startTime=performance.now(), cut=startTime
+ const events=new EventSource('/events')
+ events.onmessage=({data})=>{
+   const event=JSON.parse(data)
+   link.className='live'
+   link.textContent=event.demo?'● 模拟演示':'● 本地桥接已连接'
+   if(state!==event.state && !['idle','ready'].includes(event.state)){
+     document.querySelector('#last').textContent='最近活动 · '+new Date().toLocaleTimeString('zh-CN')
+   }
+   title.textContent=event.label
+   state=event.state
+   target=event.clip
+   startTime=performance.now()-event.age
+ }
+ events.onerror=()=>{
+   link.className=''
+   link.textContent='● 正在重连'
+   title.textContent='本地桥接已断开'
+   state='ready'
+   target=9
+ }
+ setInterval(()=>{
+   const now=performance.now(), age=Math.max(0,now-startTime)
+   const next=state==='idle'?engine.idleClip(age):target
+   if(clip!==next){from=clip;clip=next;cut=now}
+   if(state==='idle')title.textContent=['东张西望','打个哈欠','困了…','睡着了'][clip-20]
+   const phase=state==='idle'?age:now-cut
+   if(engine.render(from,clip,phase%4800,now-cut,63,-2,1,0)<=0)return
+   for(let j=0,k=0;j<57600;j++){
+     const p=pixels[j],r=p>>11,g=p>>5&63,b=p&31
+     image.data[k++]=r<<3|r>>2
+     image.data[k++]=g<<2|g>>4
+     image.data[k++]=b<<3|b>>2
+     image.data[k++]=255
+   }
+   ctx.putImageData(image,0,0)
+   canvas.dataset.clip=clip
+ },40)
+}
+start().catch(()=>{title.textContent='动画加载失败，请重启本地桥接并刷新页面'})
+</script>
+</html>

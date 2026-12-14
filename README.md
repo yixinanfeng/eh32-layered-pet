@@ -12,6 +12,12 @@ EH32 Layered Pet 面向 240 × 240 圆屏桌宠。它用 C 实时合成角色的
 
 > **v1.6 · 原型阶段**　已完成桌面端测试与浏览器预览。目标平台为 ESP32-S3-N16R8，目标帧率为 25 FPS。当前尚未用 ESP-IDF 交叉编译或在实机上验证。默认示例运行无屏测速。
 
+## 与 Hermes Agent 联动
+
+[安装插件和启动本地桌宠](integrations/hermes/README.md) · 在仓库根目录运行 `python3 integrations/hermes/bridge.py --demo`，打开 [本机演示页](http://127.0.0.1:18320/) 即可预览。去掉 `--demo` 后由本机 Hermes 插件驱动。可选通过 USB 串口连接开发板。
+
+桌宠会根据回复语气和本轮对话自动选择表情。可运行 `python3 integrations/hermes/try_chat.py` 输入对话试效果，也可以[允许 Hermes 模型直接选择表情](integrations/hermes/README.md#可选的模型选择)。
+
 ## 先让它说句话
 
 1. 从 GitHub 的 **Code → Download ZIP** 下载仓库并解压。也可以单独下载 [lab.html](lab.html) 或 [lab-demo.html](lab-demo.html)，在支持 WebAssembly 的浏览器中打开。无需安装开发工具。
