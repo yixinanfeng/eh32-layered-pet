@@ -33,7 +33,8 @@ module.exports=function voices(dict,names,frame){
   [b,2,109,107],[c,2,115,117],[c,1,128,120],[a,1,129,123],[a,0,128,128],
   [dict.timid0.id,2,124,104],[a,1,143,148],[dict.purse0.id,0,128,110],[dict.grin0.id,1,118,115],[dict.tremble0.id,2,124,110],
   [dict.deadpan0.id,2,128,108],[c,0,128,90],[dict.tremble0.id,1,145,137],[a,1,135,127],[b,2,108,104],
-  [b,2,109,107],[b,2,125,135],[b,2,105,108],[b,2,104,108]
+  [b,2,109,107],[b,2,125,135],[b,2,105,108],[b,2,104,108],[b,2,108,104],
+  [b,2,111,114],[a,1,133,127]
  ]
  if(profiles.length!==names.length)throw Error('Add a voice profile for each new expression')
  const dx=(dict.talk0.cx-dict.face.cx)*240/426,dy=(dict.talk0.cy-dict.face.cy)*240/426

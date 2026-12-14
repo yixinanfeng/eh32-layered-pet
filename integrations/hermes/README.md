@@ -30,10 +30,13 @@ python3 integrations/hermes/bridge.py
 | --- | --- |
 | pre_transcription | 开始转写语音时播放聆听，最长 30 秒 |
 | pre_llm_call | 新一轮对话开始，唤醒并思考 |
-| on_tool_start / post_tool_call | 搜索时左右看，读写代码时思考，其他工具使用平常姿势。网页显示具体状态 |
-| pre_approval_request / post_approval_response、clarify 工具 | 侧头等确认，结束后恢复正在执行的动作 |
+| on_tool_start / post_tool_call | 搜索时低头看书，右上角的省略号依次跳动，读写代码时思考，其他工具使用平常姿势。网页显示具体状态 |
+| pre_approval_request / post_approval_response | 侧头等确认，结束后恢复正在执行的动作 |
+| clarify 工具 | 歪头看向问号，等用户补充信息，最长 10 分钟 |
 | post_llm_call / on_session_end | 正常回复按语气选择表情，中断时无语，失败时噘嘴 |
 | 空闲 60 秒 | 东张西望、打哈欠、打盹、睡着 |
+
+搜索后，插件会检查本轮回复。明确说「查到了」「答案是」时亮灯泡约 4 秒，说「没找到」或提出疑问时显示问号约 5 秒。只结束搜索工具不会触发灯泡。这些规则判断的是回复语气，不能核实答案真伪。
 
 ## 情绪自主决策
 
@@ -52,7 +55,7 @@ python3 integrations/hermes/bridge.py
 
 ### 可选的模型选择
 
-启动 Hermes 前设置 `export EH32_MODEL_EXPRESSION=1`，或在 Gateway 服务环境中设置同名变量并重启。启用后，模型可以通过 `eh32_expression` 工具为本轮回复指定 19 种表情之一。工具参数形如 `{"mood":"giggle"}`。可选值见 [MOODS](eh32_pet/emotion.py)。该模式会增加工具描述的上下文用量，调用工具时还可能增加推理轮次。模型是否调用工具取决于其自身判断和 Hermes 工具集设置。取消环境变量并重启即可关闭。
+启动 Hermes 前设置 `export EH32_MODEL_EXPRESSION=1`，或在 Gateway 服务环境中设置同名变量并重启。启用后，模型可以通过 `eh32_expression` 工具为本轮回复选择 19 种表情之一，或指定疑惑（`question`）和找到答案（`found`）。工具参数形如 `{"mood":"giggle"}`。可选值见 [EXPRESSIONS](eh32_pet/__init__.py)。该模式会增加工具描述的上下文用量，调用工具时还可能增加推理轮次。模型是否调用工具取决于其自身判断和 Hermes 工具集设置。取消环境变量并重启即可关闭。
 
 中断和失败优先于模型选择。正常完成时使用本轮最后一个有效选择，未选择时使用本地规则。表情持续约 5 秒，新消息可以立即打断。普通无明显情绪的回复保持平常。完成只表明本轮对话结束，无法证明实际任务成功。
 
@@ -67,7 +70,7 @@ python3 integrations/hermes/bridge.py
 1. 先按[固件接入指南](../../docs-技术说明.md)实现自己板子的屏幕初始化。默认 board.c 没有驱动实体屏。
 2. 在 ESP-IDF 的 `idf.py menuconfig` 中开启 `EH32_HERMES`，使用 115200 波特的 UART 控制台，构建并烧录。默认关闭，保留原测速循环。
 3. 关闭串口监视器。安装 `python3 -m pip install pyserial` 后运行 `python3 integrations/hermes/bridge.py --serial /dev/ttyUSB0`，替换为实际串口名，也可使用 COM3 等。加 `--demo` 可以先测试屏幕。
-4. 桥接程序发送 ASCII 帧，例如 `!05` 加换行表示思考。00–23 对应 main/eh.h 的动作编号，24 启动自动待机。每 3 秒重发当前状态，重复帧不会重启动画。10 秒收不到心跳，固件进入待机。
+4. 桥接程序发送 ASCII 帧，例如 `!05` 加换行表示思考。00–23 对应 main/eh.h 的动作编号，24 启动自动待机，25、26、27 分别对应看书、疑惑、找到答案（动画编号 24、25、26）。请同步更新固件和桥接程序。每 3 秒重发当前状态，重复帧不会重启动画。10 秒收不到心跳，固件进入待机。
 
 ## 测试
 

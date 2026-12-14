@@ -27,5 +27,15 @@ int main(void){
     assert(r.clip==EH_ASLEEP);
     send(&r,"!19\n",30000);
     assert(r.from==EH_ASLEEP && r.clip==EH_LISTEN);
+    send(&r,"!25\n",31000);
+    assert(r.clip==EH_READ && r.from==EH_LISTEN);
+    send(&r,"!25\n",34000);
+    assert(eh_remote_step(&r,34001)==3001);
+    send(&r,"!24\n",35000);
+    assert(r.clip==EH_LOOK && r.from==EH_READ);
+    send(&r,"!26\n",36000);
+    assert(r.clip==EH_QUESTION);
+    send(&r,"!27\n",37000);
+    assert(r.clip==EH_FOUND && r.from==EH_QUESTION);
     puts("Hermes console framing, heartbeat, idle and wake passed");
 }

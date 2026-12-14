@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import eh32_pet
-from bridge import Pet, STATES
+from bridge import Pet, STATES, serial_frame
 from eh32_pet.emotion import MOODS, choose
 
 
@@ -43,6 +43,53 @@ class PluginTests(unittest.TestCase):
         self.event("post_tool_call", "thinking", tool_name="web_search", result="private")
         self.event("post_llm_call", "done", assistant_response="private")
         self.event("on_session_end", None, completed=True)
+
+    def test_search_reads_without_starting_idle(self):
+        pet = Pet()
+        pet.set("searching")
+        self.assertEqual(pet.snapshot()["clip"], 24)
+        self.assertEqual(serial_frame(pet.snapshot()), b"!25\n")
+        pet.set("idle")
+        self.assertEqual(pet.snapshot()["clip"], 20)
+        self.assertEqual(serial_frame(pet.snapshot()), b"!24\n")
+
+    def test_research_feedback(self):
+        for reply, state in [
+            ("我查到了，明天有雨。", "found"),
+            ("I found the answer.", "found"),
+            ("没有找到答案。", "question"),
+            ("你说的是哪个城市？", "question"),
+            ("你找到了吗？", "question"),
+            ("查到了吗？", "question"),
+            ("“我查到了”", "done"),
+            ("正在进一步核实。", "done"),
+        ]:
+            with self.subTest(reply=reply):
+                self.event("pre_llm_call", "thinking")
+                self.event("on_tool_start", "searching", tool_name="web_search")
+                self.event("post_tool_call", "thinking", tool_name="web_search")
+                self.event("post_llm_call", state, assistant_response=reply)
+        self.event("pre_llm_call", "thinking")
+        self.event("on_tool_start", "clarifying", tool_name="clarify")
+        self.event("pre_approval_request", "waiting")
+        self.event("post_approval_response", "clarifying")
+        self.event("post_tool_call", "thinking", tool_name="clarify")
+        self.event("post_llm_call", "done", assistant_response="我查到了。")
+        for name, clip in [("question", 25), ("found", 26)]:
+            pet = Pet()
+            pet.set(name)
+            self.assertEqual(pet.snapshot()["clip"], clip)
+            self.assertEqual(serial_frame(pet.snapshot()), f"!{clip+1}\n".encode())
+
+    @patch("bridge.time.monotonic")
+    def test_question_duration(self, clock):
+        for state, expected in (("clarifying", "clarifying"), ("question", "ready"), ("found", "ready")):
+            clock.return_value = 0
+            pet = Pet()
+            pet.set(state)
+            clock.return_value = 6
+            pet.tick()
+            self.assertEqual(pet.snapshot()["state"], expected)
 
     def test_interrupt_and_failure(self):
         self.event("pre_transcription", "listening", file_path="private")

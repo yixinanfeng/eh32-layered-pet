@@ -36,7 +36,7 @@ static uint16_t *history;
 static unsigned transferred,windows;
 static int64_t paint(unsigned from,unsigned clip,uint32_t ms,int speech){
     int64_t t=esp_timer_get_time(),cpu=0;
-    if(clip>=EH_LOOK && from==clip){
+    if(clip>=EH_LOOK && clip<=EH_ASLEEP && from==clip){
         if(eh_idle((clip-EH_LOOK)*EH_MS+ms,EH_ALL))abort();
     }else if(eh_transition(from,clip,ms,EH_ALL,speech,ms))abort();
     eh_refresh_begin(history);
@@ -112,7 +112,7 @@ void app_main(void){
         for(;;){
             int64_t now=esp_timer_get_time(),slot=(now-start)/40000;
             if(slot>=EH_FRAMES)break;
-            cpu+=paint(clip>=EH_LOOK?clip:from,clip,slot*40,speech);
+            cpu+=paint(clip>=EH_LOOK&&clip<=EH_ASLEEP?clip:from,clip,slot*40,speech);
             const int64_t elapsed=esp_timer_get_time()-now;
             frames++;sum+=elapsed;
             if(elapsed>peak)peak=elapsed;

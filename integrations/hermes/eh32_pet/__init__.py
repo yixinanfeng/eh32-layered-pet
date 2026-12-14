@@ -5,9 +5,11 @@ import socket
 import threading
 from functools import partial
 
-from .emotion import MOODS, choose
+from .emotion import MOODS, choose, research_reaction
 
 TOOL = "eh32_expression"
+EXPRESSIONS = {key: "mood_" + key for key in MOODS}
+EXPRESSIONS.update(question="question", found="found")
 SCHEMA = {
     "name": TOOL,
     "description": (
@@ -17,7 +19,7 @@ SCHEMA = {
     ),
     "parameters": {
         "type": "object", "additionalProperties": False,
-        "properties": {"mood": {"type": "string", "enum": list(MOODS)}},
+        "properties": {"mood": {"type": "string", "enum": list(EXPRESSIONS)}},
         "required": ["mood"],
     },
 }
@@ -39,7 +41,7 @@ def publish(state):
 
 def activity(tool):
     if tool == "clarify":
-        return "waiting"
+        return "clarifying"
     if tool.startswith(("web_", "browser_", "search_")):
         return "searching"
     if tool in ("write_file", "patch", "execute_code", "read_file"):
@@ -52,18 +54,19 @@ class Observer:
         self.lock = threading.Lock()
         self.session = None
         self.active = False
+        self.searched = False
         self.tools = []
         self.approvals = 0
         self.choice = None
 
     def select(self, args, session_id=None, **unused):
         mood = args.get("mood") if isinstance(args, dict) else None
-        if not isinstance(mood, str) or mood not in MOODS:
+        if not isinstance(mood, str) or mood not in EXPRESSIONS:
             return json.dumps({"error": "Unknown expression"})
         with self.lock:
             if not self.active or (self.session and self.session != session_id):
                 return json.dumps({"error": "No matching active turn"})
-            self.choice = "mood_" + mood
+            self.choice = EXPRESSIONS[mood]
         return json.dumps({"queued": mood})
 
     def observe(self, hook, session_id=None, tool_name="", tool_call_id=None,
@@ -77,6 +80,7 @@ class Observer:
             if hook == "pre_llm_call":
                 self.session = session_id
                 self.active = True
+                self.searched = False
                 self.choice = None
                 self.tools.clear()
                 self.approvals = 0
@@ -89,7 +93,8 @@ class Observer:
                 if interrupted:
                     publish("stopped")
                 elif not failed and (hook == "post_llm_call" or completed):
-                    publish(self.choice or choose(assistant_response, user_message))
+                    reaction = research_reaction(assistant_response) if self.searched else None
+                    publish(self.choice or reaction or choose(assistant_response, user_message))
                 else:
                     publish("failed")
                 return
@@ -100,6 +105,7 @@ class Observer:
             elif hook == "post_approval_response":
                 self.approvals = max(0, self.approvals - 1)
             elif hook == "on_tool_start":
+                self.searched |= activity(tool_name) == "searching"
                 self.tools.append((tool_call_id, tool_name))
             elif hook == "post_tool_call":
                 for index, (key, name) in enumerate(self.tools):
@@ -108,8 +114,10 @@ class Observer:
                         self.tools.pop(index)
                         break
             states = [activity(name) for _, name in self.tools]
-            if self.approvals or "waiting" in states:
+            if self.approvals:
                 publish("waiting")
+            elif "clarifying" in states:
+                publish("clarifying")
             else:
                 publish(states[-1] if states else "thinking")
 

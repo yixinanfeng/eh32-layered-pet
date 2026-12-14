@@ -1,5 +1,5 @@
 // Timelines use the 426 unit drawing grid. Local sprites follow the head unless marked fixed.
-const names=['微笑','大笑','心动','犯困','惊讶','思考','委屈','生气','眨眼','说话','害羞','星星眼','嘟嘴','偷笑','感动','无语','嫌弃','害怕','馋嘴','聆听','东张西望','打哈欠','慢慢入睡','熟睡']
+const names=['微笑','大笑','心动','犯困','惊讶','思考','委屈','生气','眨眼','说话','害羞','星星眼','嘟嘴','偷笑','感动','无语','嫌弃','害怕','馋嘴','聆听','东张西望','打哈欠','慢慢入睡','熟睡','看书查资料','有点疑惑','找到答案']
 const clamp=x=>Math.max(0,Math.min(x,1))
 const sm=q=>(q=clamp(q),q*q*(3-2*q))
 const step=(t,l,r)=>sm((t-l)/(r-l))
@@ -42,6 +42,27 @@ function pose(m,t){
  const yawn=span(.42,1.84,2.43,3.78)
  const doze=ease(t,.48,4.43)
  switch(m){
+ case 25:{
+  const lean=span(.08,.68,2.05,2.78)+.65*span(2.85,3.38,3.97,4.75)
+  turn=lean;tilt=-.137*lean+.008*u;x=-6*lean;y=-4+air-3*lean
+  lift=lean;glance=6*lean;b=blink(.13)+blink(2.39)
+  break
+ }
+ case 26:{
+  const rise=span(.04,.49,1.33,2.08)+.55*span(2.35,2.7,3.6,4.35)
+  tilt=.022*u;x=1.5*v;y=-4-9*rise+air+4*span(.79,1.04,1.16,1.5)
+  lift=.3*rise;b=blink(.03)+blink(2.16)
+  break
+ }
+ case 24:{
+  const a=t%2.4
+  const scan=step(a,.05,.68)-step(a,.69,.86)+step(a,.9,1.48)-step(a,1.66,2.19)
+  glance=4*scan-2
+  turn=2*step(a,.22,1.45)-2*step(a,1.67,2.35)-1
+  tilt=.043*turn+.008*u;x=4*turn;y=-4+2*air-4*sin(PI*step(a,1.32,2.28))
+  b=blink(1.62)+blink(4.02)
+  break
+ }
  case 20:
   // The pupils move first, then the head follows.
   glance=-6*span(.28,.52,1.47,1.76)+6*span(1.8,2.07,3.45,3.94)
@@ -113,7 +134,7 @@ function pose(m,t){
 const tracks=new Map()
 function torso(m,t,sprite){
  // The four idle clips share a breathing phase across their seams.
- if(m>=20){
+ if(m>=20&&m<=23){
   const breath=Math.sin(t*2*Math.PI/4.8-.46)
   return [.32*breath,1.24*breath,.003*breath]
  }
@@ -121,7 +142,7 @@ function torso(m,t,sprite){
   const src=Array.from({length:120},(_,i)=>pose(m,i/25))
   const mean=key=>src.reduce((sum,p)=>sum+p[key],0)/120
   const mx=mean('x'),my=mean('bodyY'),mr=mean('tilt')
-  const gain=m===19 ? .1 : ([.20,.24,.21,.16,.17,.16,.19,.19,.20][m]??.18)
+  const gain=m===25||m===26 ? .08 : m===19 ? .1 : ([.20,.24,.21,.16,.17,.16,.19,.19,.20][m]??.18)
   const smooth=(i,key)=>[1,4,6,4,1].reduce((s,k,j)=>s+k*src[(i+120-j)%120][key],0)/16
   tracks.set(m,src.map((_,i)=>({
    x:gain*(smooth(i,'x')-mx),
@@ -187,7 +208,13 @@ function frame(m,t,bank){
    continue
   }
   switch(m){
-   case 20:case 21:case 22:case 23:
+   case 24:{
+    const dir=Math.round(glance)
+    if(b>.1)add(label+'lid'+Math.round(2+7*b))
+    else add(label+'read'+dir,glance-dir)
+    break
+   }
+   case 25:case 26:case 20:case 21:case 22:case 23:
    case 0:case 5:case 6:case 9:open();break
    case 15:add(label+'blank',0,b*5,1,1-.8*b);break
    case 16:add(label+'sideEye',2*swell,4*b,1,1-.85*b);break
@@ -218,7 +245,9 @@ function frame(m,t,bank){
   }
  }
  switch(m){
-  case 20:add('small',glance*.23);break
+  case 25:add('oh',0,0,.56,.53+.12*lift);break
+  case 26:add('smile',0,0,1.1,1.12);break
+  case 24:case 20:add('small',glance*.23);break
   case 21:add('yawn',0,2*(1-yawn),.31+.69*yawn,.12+.88*yawn);break
   case 22:case 23:add('restLip',0,0,.78+.08*u,1);break
   case 15:add('flatLip',0,2*q,1-.23*q,1,.065*q);break
@@ -267,6 +296,33 @@ function frame(m,t,bank){
  if(m===1||m===8){
   fx('star',56+5*u,125+6*v,.86+.23*w,.8+.19*w)
   fx('star',360+5*u,120-6*v,.86-.23*w,.8-.19*w)
+ }
+ if(m===24){
+  for(let i=0;i<3;i++){
+   const a=(t+1.6-i*.19)%1.6
+   const hop=sin(PI*step(a,0,.53))
+   fx('readDot',302+i*25,108-9*hop,.8+.22*hop,.32+.68*step(a,0,.15)*(1-step(a,.87,1.18)))
+  }
+ }
+ if(m===25){
+  fx('question',333,120-13*lift+2*v,.75+.32*lift,1,.18-.32*lift)
+ }
+ if(m===26){
+  const pop=span(.15,.44,.57,1.03)+span(2.38,2.65,2.8,3.22)
+  const scale=.87+.2*pop,cy=118-8*pop
+  fx('bulb',328,cy,scale)
+  fx('rays',328,cy-8,.84+.16*pop,.42+.58*pop)
+  if(pop>.04&&b<.15)for(const side of [-1,1]){
+   const size=.25+pop
+   add('eyeFlash',(side<0?171:275)-bank.eyeFlash.cx,(side<0?285:295)-bank.eyeFlash.cy,size,size,.22*v,pop)
+  }
+ }
+ if(m>=24&&m<=26){
+  const phase=step(t%2.4,1.35,2.16),flip=m===24?sin(PI*phase):0
+  const bx=2*sin(ph),by=2*sin(2*ph-.46)+2*flip
+  // A page flicks from the reader's right to left behind the binding.
+  if(flip>.01)add('pageEdge',bx+58*(2*phase-1),by+13+13*(1-flip),1,1,.1*(2*phase-1),1,true)
+  add('book',bx,by,1,1,0,1,true)
  }
  if(m===20){
   const left=span(.52,.89,1.32,1.78),right=span(2.16,2.45,3.29,3.76)

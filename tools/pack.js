@@ -44,6 +44,7 @@ async function main(){
   await sharp(png,{raw:{width:w,height:h,channels:4}}).png().toFile('art/'+name+'.png')
  }
  for(let n=0;n<=8;n++)if(dict['talk'+n].id!==dict.talk0.id+n)throw Error('Speech bank order')
+ if(sprites.length>256)throw Error("8-bit sprite index overflow")
  const poses=[],idx=[],sizes=[]
  for(let m=0;m<names.length;m++){
   let begin=poses.length

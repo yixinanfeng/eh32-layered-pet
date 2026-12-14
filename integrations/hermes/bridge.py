@@ -16,7 +16,10 @@ STATES = {
     "ready": (9, "等你来聊", 60),
     "listening": (19, "正在转写语音", 30),
     "thinking": (5, "正在思考", 300),
-    "searching": (20, "正在查找资料", 300),
+    "searching": (24, "正在查找资料", 300),
+    "clarifying": (25, "有点疑惑", 600),
+    "question": (25, "有点疑惑", 5),
+    "found": (26, "找到答案", 4),
     "coding": (5, "正在处理代码", 300),
     "working": (9, "正在使用工具", 300),
     "waiting": (19, "等你确认", 600),
@@ -90,6 +93,13 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
+def serial_frame(data):
+    # Preserve legacy idle command 24. The three book clips use commands 25–27.
+    clip = data["clip"]
+    command = 24 if data["state"] == "idle" else clip + 1 if clip >= 24 else clip
+    return f"!{command:02d}\n".encode()
+
+
 def serial_loop(pet, port):
     import serial
     while True:
@@ -99,9 +109,7 @@ def serial_loop(pet, port):
                 while True:
                     data = pet.snapshot(version)
                     version = data["version"]
-                    # 24 means automatic idle sequence. Other values are literal clips.
-                    clip = 24 if data["state"] == "idle" else data["clip"]
-                    device.write(f"!{clip:02d}\n".encode())
+                    device.write(serial_frame(data))
         except serial.SerialException as exc:
             print(f"Serial unavailable, retrying: {exc}", flush=True)
             time.sleep(3)
@@ -109,7 +117,7 @@ def serial_loop(pet, port):
 
 def demo_loop():
     while True:
-        for state in ("listening", "thinking", "searching", "waiting", "working",
+        for state in ("listening", "thinking", "searching", "question", "found", "waiting", "working",
                       "coding", choose("搞定了！"), choose("谢谢你", "你真可爱"),
                       choose("我都流口水了"), choose("真的好感动🥹"),
                       "ready", "thinking", "failed", "idle"):

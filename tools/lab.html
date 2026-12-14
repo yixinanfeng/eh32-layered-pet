@@ -443,11 +443,11 @@ async function init(){
  }
  $('endListen').onclick=()=>pick(LISTEN)
  $('quiet').onclick=()=>setSpeech(false);$('speak').onclick=()=>setSpeech(true)
- ;[9,...moodNames.slice(0,LISTEN+1).map((_,i)=>i).filter(i=>i!==9)].forEach(i=>{
+ ;[9,...moodNames.slice(0,LISTEN+1).map((_,i)=>i).filter(i=>i!==9),24,25,26].forEach(i=>{
   const name=moodNames[i]
   const b=document.createElement('button'),cv=document.createElement('canvas')
   cv.width=cv.height=240;b.dataset.mood=i;b.append(cv,name);buttons[i]=b;$('choices').append(b)
-  const frame=[0,1,0,8,9,0,4,19,3,12,5,8,24,19,7,33,24,8,66,24][i]??0
+  const frame=i===24?17:i===25?27:i===26?13:[0,1,0,8,9,0,4,19,3,12,5,8,24,19,7,33,24,8,66,24][i]??0
   engine.render(i,i,frame*40,400,63,-2,1,0)
   paint(cv);b.onclick=()=>pick(i)
  })

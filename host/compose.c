@@ -11,7 +11,7 @@ static void run(unsigned mood,unsigned ms,int speech,uint16_t *dst){
 int main(int argc,char **argv){
  void *mem=malloc(eh_cache());assert(mem);assert(!eh_init(mem,eh_cache()));
  assert(eh_compose(0,0,EH_ALL,-3));assert(eh_compose(0,0,EH_ALL,256));
- const char *names[]={"smiling","happy","love","sleepy","surprised","thinking","crying","angry","winking","neutral","shy","starry","pout","giggle","moved","speechless","disdain","afraid","hungry","listen","look","yawn","doze","asleep"};
+ const char *names[]={"smiling","happy","love","sleepy","surprised","thinking","crying","angry","winking","neutral","shy","starry","pout","giggle","moved","speechless","disdain","afraid","hungry","listen","look","yawn","doze","asleep","read","question","found"};
  assert((size_t)eh_count()==sizeof names/sizeof names[0]);
  for(int m=0;m<eh_count();m++){
   FILE *f=NULL;

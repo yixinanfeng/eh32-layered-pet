@@ -131,6 +131,69 @@ function mouth(x,y,sx,sy,o){
 }
 const lips='#83484c',outline=ink
 const parts=[]
+// Only the binding faces the viewer. A thin page edge moves behind the covers.
+function readingKit(){
+ asset('readDot',4,()=>grp(213,213,0,1,1,()=>{
+  dot(0,0,10,line);dot(0,0,7,'#9ce7ff');dot(-1,-2,5,'#f8ffff')
+ }))
+ asset('question',4,()=>grp(213,213,0,1,1,()=>{
+  const hook='M-17 -13 C-17 -37 23 -36 18 -13 C16 -3 0 -5 0 9'
+  stroke(hook,line,20);stroke(hook,'#f4ffff',12)
+  stroke('M-17 -13 Q-17 -20 -11 -23','#85e9ff',5)
+  dot(0,29,10,line);dot(0,29,6,'#d4faff')
+ }))
+ asset('bulb',4,()=>grp(213,213,0,1,1,()=>{
+  const glow=c.createRadialGradient(0,-5,16,0,-5,53)
+  glow.addColorStop(0,'#fff69ce0');glow.addColorStop(1,'#fff69c00')
+  dot(0,-5,53,glow)
+  draw('M-11 16 C-11 6 -24 5 -24 -12 C-24 -43 24 -43 24 -12 C24 5 11 6 11 16Z',gy(-32,16,'#fffef2','#fff17b','#ffae3e'),line,4.6)
+  stroke('M-14 -13 Q-14 -22 -6 -24','white',5)
+  stroke('M-4 14 L-8 -4 L0 1 L8 -4 L4 14','#df821e',3)
+  draw('M-11 15 H11 V24 Q10 30 0 30 Q-10 30 -11 24Z','#b6daf9',line,4)
+  stroke('M-9 23 L9 20',line,3)
+ }))
+ asset('rays',4,()=>grp(213,213,0,1,1,()=>{
+  for(let i=-2;i<=2;i++)grp(0,0,i*.82,1,1,()=>{
+   stroke('M0 -34 V-46','#80512a',8);stroke('M0 -34 V-46','#ffdf60',4.3)
+  })
+ }))
+ asset('eyeFlash',4,()=>grp(213,213,0,1,1,()=>{
+  shine(0,0,13,'#ffe079',1);shine(0,0,9,'#fffef2',1)
+ }))
+ asset('pageEdge',4,()=>{
+  draw('M166 368 Q179 319 227 312 Q232 311 233 316 L248 368Z','#fff6db','#614855',2.6)
+  stroke('M196 330 Q214 319 227 318','#e7c697',2)
+ })
+ asset('book',4,()=>{
+  const gold='#ffda83'
+  for(const side of [-1,1])grp(213,349,0,side,1,()=>{
+   // Narrow cream page block seen from above, tucked behind the hardback.
+   draw('M0 1 Q24 -19 92 -24 L99 -10 L8 17Z','#fff3d5',line,3.4)
+   stroke('M9 -1 Q35 -13 90 -18','#d09e6f',2.2)
+   draw('M7 0 L104 -17 Q108 -18 108 -12 L101 76 L8 92Z',
+     gy(-15,84,side>0?'#348996':'#327c8c','#175570','#143c61'),line,5)
+   stroke('M17 3 L100 -11 L95 68 L16 84Z','#f2c77b',2.6)
+   path('M97 -10 L84 -8 L96 3Z M19 5 L30 3 L19 16Z',gold)
+   stroke('M13 3 L12 79','#0d3c58',3.5)
+  })
+  // Raised leather spine with gilded bands.
+  draw('M202 349 Q213 343 224 349 L223 431 L203 431Z',
+    grad(202,0,224,0,'#173c5c','#408996','#123e59'),line,3.5)
+  for(const y of [358,366,406,414])stroke('M205 '+y+' q8 -3 16 0',gold,3)
+  path('M213 377 L218 385 L213 393 L208 385Z',gold)
+  // Crescent and a single star stamped into the front cover.
+  grp(266,377,-.17,1,1,()=>{
+   draw('M0 -26 Q7 -20 19 -19 Q19 -7 25 0 Q19 8 19 19 Q7 19 0 26 Q-8 19 -19 19 Q-19 8 -25 0 Q-19 -8 -19 -19 Q-7 -19 0 -26Z','#164361',gold,2.6)
+   path('M-3 -15 C-24 -5 -11 24 10 12 L15 6 C-2 12 -12 -4 -3 -15Z',gold)
+   shine(7,-6,9,'#fff4b1',1)
+  })
+  path('M156 371 L160 380 L169 384 L160 388 L156 397 L152 388 L143 384 L152 380Z',gold)
+  dot(140,373,2.8,gold);dot(172,395,2.8,gold)
+  draw('M175 332 L188 335 L188 367 L180 359 L172 364Z','#ed6563',line,2.7)
+  stroke('M178 337 L177 353','#ffad83',2)
+ })
+}
+
 function asset(name,layer,body){
  // Allow the rear hair to extend outside the screen during head rotation and bounces.
  const width=name==='back'?256:240,height=name==='back'?260:name==='body'?246:240
@@ -394,6 +457,7 @@ function create(){
    add('up'+i,()=>eye(side,0,i*1.52,-4.5))
    add('side'+i,()=>eye(side,0,i*1.52,0))
   }
+  for(let i=-2;i<=2;i++)add('read'+i,()=>eye(side,.16,i*3-side*2,7))
   for(let i=1;i<=9;i++)add('lid'+i,()=>eye(side,i/9,0,0))
   add('happy',()=>grp(x,y+3,.11,1,1,()=>stroke('M-25 0 Q0 -27 25 0',outline,10)))
   add('heart',()=>heart(x,y+3,29,side*.2,'#ffa5b0','#a64e5e'))
@@ -459,6 +523,7 @@ function create(){
   draw('M-17 -2 H17 Q18 '+h+' 12 '+h+' H-12 Q-18 '+h+' -17 -2Z',gy(-2,h,'#863c54','#f19398'),lips,3)
  }))
  expressionLips()
+ readingKit()
  return parts
 }
 module.exports=create

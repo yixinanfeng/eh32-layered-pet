@@ -181,7 +181,7 @@ int eh_transition(unsigned from,unsigned to,uint32_t ms,unsigned mask,int speech
   for(int i=0;i<na;i++){
    Pose v=a[i];int key=slot(v.s);
    Pose *other=find_pose(b,nb,key);
-   if(v.s->group==4||!other){
+   if((v.s->group==4 && key!=ID_book)||!other){
     // One-sided decorations retire before the opposite decoration appears.
     v.alpha=(int)lroundf(v.alpha*(1.f-ease(dist*2)));
     if(key==ID_Lbrow||key==ID_Rbrow){v.x+=head.x-ha->x;v.y+=head.y-ha->y;}

@@ -80,3 +80,19 @@ def choose(reply, message=""):
                     r"好呀|好啊|谢谢|开动", text):
                 return "mood_hungry"
     return "mood_" + mood if mood else "done"
+
+
+def research_reaction(reply):
+    """Only the reply after a search can indicate a discovery, not tool success."""
+    text = clean(reply)
+    if re.search(r"(?:没有|没能|没|未能|未)(?:查到|找到)|不(?:太)?确定|无法确认|需要澄清|有点疑惑|"
+                 r"\b(?:not sure|couldn.t find|didn.t find|no results)\b", text):
+        return "question"
+    for clause in re.split(r"[，,。！!？?；;\n]+", text):
+        if META.search(clause) or re.search(r"不确定|未找到|能否|是否|假设|了吗|了么|\b(?:not|if|never)\b", clause):
+            continue
+        if re.search(r"^(?:[ *#-]*)(?:我|终于|已经|总算|这次|刚|还真){0,5}"
+                     r"(?:查到了|找到了|查到的|找到答案|答案是|查证结果|根据.{0,10}资料[显示可知]|"
+                     r"i (?:found|confirmed)\b|the answer is\b)", clause):
+            return "found"
+    return "question" if re.search(r"[?？][!！]*$", text) else None
