@@ -16,7 +16,7 @@
 #define ID_Rhappy 89
 #define ID_laugh 107
 #define ID_oh 108
-#define ID_book 228
+#define ID_book 226
 #define BODY_X 119.500000f
 #define BODY_Y 217.000000f
 static const int16_t lid_offsets[2][9][2]={

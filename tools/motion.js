@@ -301,11 +301,11 @@ function frame(m,t,bank){
   for(let i=0;i<3;i++){
    const a=(t+1.6-i*.19)%1.6
    const hop=sin(PI*step(a,0,.53))
-   fx('readDot',302+i*25,108-9*hop,.8+.22*hop,.32+.68*step(a,0,.15)*(1-step(a,.87,1.18)))
+   fx('dot',305+i*25,101-9*hop,.8+.22*hop,.32+.68*step(a,0,.15)*(1-step(a,.87,1.18)))
   }
  }
  if(m===25){
-  fx('question',333,120-13*lift+2*v,.75+.32*lift,1,.18-.32*lift)
+  fx('search',333,120-13*lift+2*v,.83+.35*lift,1,.26-.32*lift)
  }
  if(m===26){
   const pop=span(.15,.44,.57,1.03)+span(2.38,2.65,2.8,3.22)
@@ -379,7 +379,7 @@ function frame(m,t,bank){
   add('dew',270-bank.dew.cx,314+6*bead-bank.dew.cy,.78*bead,.9*bead,0,bead*(1-b))
  }
  if(m===4)fx('bang',348+2*w,109-10*q,.9+.21*q,1,.09*v)
- if(m===7)fx('anger',341+3*v,101-6*swell,.79+.22*swell,1,.08*w)
+ if(m===7)fx('anger',325+2*v,119-8*swell,.8+.21*swell+.12*q,1,.14+.06*w)
  return cmds
 }
 module.exports={names,frame}

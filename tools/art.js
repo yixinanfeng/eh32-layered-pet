@@ -133,15 +133,6 @@ const lips='#83484c',outline=ink
 const parts=[]
 // Only the binding faces the viewer. A thin page edge moves behind the covers.
 function readingKit(){
- asset('readDot',4,()=>grp(213,213,0,1,1,()=>{
-  dot(0,0,10,line);dot(0,0,7,'#9ce7ff');dot(-1,-2,5,'#f8ffff')
- }))
- asset('question',4,()=>grp(213,213,0,1,1,()=>{
-  const hook='M-17 -13 C-17 -37 23 -36 18 -13 C16 -3 0 -5 0 9'
-  stroke(hook,line,20);stroke(hook,'#f4ffff',12)
-  stroke('M-17 -13 Q-17 -20 -11 -23','#85e9ff',5)
-  dot(0,29,10,line);dot(0,29,6,'#d4faff')
- }))
  asset('bulb',4,()=>grp(213,213,0,1,1,()=>{
   const glow=c.createRadialGradient(0,-5,16,0,-5,53)
   glow.addColorStop(0,'#fff69ce0');glow.addColorStop(1,'#fff69c00')
@@ -490,7 +481,13 @@ function create(){
  asset('love',4,()=>heart(213,213,21,0,'#fb7fa4'))
  asset('Z',4,()=>grp(213,213,-.04,1,1,()=>path('M-13 -14 H12 V-8 L-4 10 H12 V16 H-14 V10 L3 -8 H-13Z','#445991')))
  asset('bang',4,()=>grp(213,213,0,1,1,()=>draw('M-9 -32 H9 L6 9 H-6Z M-8 15 H8 V31 H-8Z','#ff5f63','#fff4ee',3.2)))
- asset('anger',4,()=>{for(let j=0;j<4;j++)grp(213,213,j*pi/2,1,1,()=>stroke('M0 -6 C-15 -10 -10 -35 0 -35 C12 -35 14 -10 0 -6Z','#f0535d',5.4))})
+ // Four open, tapered stress marks. Keep the centre clear at 240 px.
+ asset('anger',4,()=>{
+  const vein='M5 -31 Q5 -35 9 -34 Q12 -34 13 -29 Q14 -15 30 -13 Q35 -12 34 -8 Q34 -5 30 -5 C10 -5 5 -11 5 -31Z'
+  for(let j=0;j<4;j++)grp(213,213,j*pi/2,1,1,()=>{
+   draw(vein,'#ef3042','#fff5e9',3.4)
+  })
+ })
  expressionProps()
  // Each speaking mouth has the same origin. The upper lip stays nearly still.
  for(let n=0;n<=8;n++)asset('talk'+n,3,()=>grp(210,325,.06,1,1,()=>{
