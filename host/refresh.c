@@ -62,6 +62,16 @@ int main(int argc,char **argv){
     assert(eh_patch(strip,0,&r)<0);
     assert(check(history)==N);
     assert(check(NULL)==N && check(NULL)==N && check(history)==N);
+    const unsigned stages[]={EH_LOOK,EH_YAWN,EH_DOZE,EH_ASLEEP,EH_ASLEEP};
+    for(unsigned f=0;f<5*EH_FRAMES;f++){
+        unsigned ms=f*40;
+        assert(eh_idle_clip(ms)==stages[f/EH_FRAMES]);
+        assert(!eh_idle(ms,EH_ALL));
+        check(history);
+        if(f==3*EH_FRAMES)memcpy(edge,ref,sizeof edge);
+        if(f==4*EH_FRAMES)assert(!memcmp(edge,ref,sizeof edge));
+    }
+    puts("Idle sequence and sleep loop: 600 frames OK");
     unsigned k=0;
     for(int a=0;a<eh_count();a++)for(int b=0;b<eh_count();b++)if(a!=b){
         for(int mode=0;mode<3;mode++)for(int t=0;t<=EH_BLEND_MS;t+=40,k++){

@@ -1,5 +1,5 @@
 // Timelines use the 426 unit drawing grid. Local sprites follow the head unless marked fixed.
-const names=['微笑','大笑','心动','犯困','惊讶','思考','委屈','生气','眨眼','说话','害羞','星星眼','嘟嘴','偷笑','感动','无语','嫌弃','害怕','馋嘴','聆听']
+const names=['微笑','大笑','心动','犯困','惊讶','思考','委屈','生气','眨眼','说话','害羞','星星眼','嘟嘴','偷笑','感动','无语','嫌弃','害怕','馋嘴','聆听','东张西望','打哈欠','慢慢入睡','熟睡']
 const clamp=x=>Math.max(0,Math.min(x,1))
 const sm=q=>(q=clamp(q),q*q*(3-2*q))
 const step=(t,l,r)=>sm((t-l)/(r-l))
@@ -39,7 +39,25 @@ function pose(m,t){
   glance=m===0?glance*.77:0;lift=0;turn=.56*u;tilt=.024*u;x=2*u;y=2.5*air
   b=blink(1.44)+blink(3.58)
  }
+ const yawn=span(.42,1.84,2.43,3.78)
+ const doze=ease(t,.48,4.43)
  switch(m){
+ case 20:
+  // The pupils move first, then the head follows.
+  glance=-6*span(.28,.52,1.47,1.76)+6*span(1.8,2.07,3.45,3.94)
+  turn=-span(.41,.96,1.4,2.04)+span(2.04,2.5,3.42,4.26)
+  tilt=.064*turn;x=6*turn;y=2*air-2*turn*turn
+  b=blink(1.47)+blink(3.64);break
+ case 21:
+  x=1.6*u;tilt=-.058*yawn;y=2*air-11*yawn+3*span(3,3.54,3.72,4.23)
+  b=.96*span(.18,1.24,2.95,3.9)+.38*ease(t,3.76,4.63);break
+ case 22:
+  // A failed attempt to stay awake, followed by a long final blink.
+  b=.38+.48*span(.04,.89,1,1.69)+.62*ease(t,1.48,3.69)
+  x=3*doze;tilt=.121*doze;y=2*air*(1-doze)+9*doze+5*span(.23,.95,1.18,1.8)+2*u*doze
+  break
+ case 23:
+  b=1;x=3+.7*(1-cos(ph));tilt=.121+.009*u;y=9+2*u;break
  case 1: y=-9-9*k-2*air;tilt=-.043*v;break
  case 2: tilt=.046*v;y=-4-3*w;break
  case 3: tilt=.052+.046*v;y=4+7*v;break
@@ -88,12 +106,17 @@ function pose(m,t){
  const bodyY=y
  if(m===1)y=-4.0+.72*(bodyY+9)
  if(m===4)y=-3.5+.70*(bodyY+7)
- return {ph,u,v,w,span,lag,glance,lift,turn,b,tilt,x,y,bodyY,k,q,swell}
+ return {ph,u,v,w,span,yawn,doze,lag,glance,lift,turn,b,tilt,x,y,bodyY,k,q,swell}
 }
 // Compile a secondary motion track once per clip. Wrap the filter around the loop.
 // No extra runtime state or look-behind is required on the device.
 const tracks=new Map()
 function torso(m,t,sprite){
+ // The four idle clips share a breathing phase across their seams.
+ if(m>=20){
+  const breath=Math.sin(t*2*Math.PI/4.8-.46)
+  return [.32*breath,1.24*breath,.003*breath]
+ }
  if(!tracks.has(m)){
   const src=Array.from({length:120},(_,i)=>pose(m,i/25))
   const mean=key=>src.reduce((sum,p)=>sum+p[key],0)/120
@@ -114,7 +137,7 @@ function torso(m,t,sprite){
 function frame(m,t,bank){
  const {sin,cos,PI}=Math
  const state=pose(m,t)
- const {ph,u,v,w,span,lag,glance,lift,turn,tilt,x,y,k,q,swell}=state
+ const {ph,u,v,w,span,yawn,doze,lag,glance,lift,turn,tilt,x,y,k,q,swell}=state
  let {b}=state
  const cmds=[]
  function add(name,dx=0,dy=0,sx=1,sy=sx,angle=0,alpha=1,fixed=false){
@@ -164,6 +187,7 @@ function frame(m,t,bank){
    continue
   }
   switch(m){
+   case 20:case 21:case 22:case 23:
    case 0:case 5:case 6:case 9:open();break
    case 15:add(label+'blank',0,b*5,1,1-.8*b);break
    case 16:add(label+'sideEye',2*swell,4*b,1,1-.85*b);break
@@ -194,6 +218,9 @@ function frame(m,t,bank){
   }
  }
  switch(m){
+  case 20:add('small',glance*.23);break
+  case 21:add('yawn',0,2*(1-yawn),.31+.69*yawn,.12+.88*yawn);break
+  case 22:case 23:add('restLip',0,0,.78+.08*u,1);break
   case 15:add('flatLip',0,2*q,1-.23*q,1,.065*q);break
   case 16:add('sneer',3,0,1,1,-.12*swell);break
   case 17:add('gasp',0,0,1,.84+.25*w);break
@@ -240,6 +267,24 @@ function frame(m,t,bank){
  if(m===1||m===8){
   fx('star',56+5*u,125+6*v,.86+.23*w,.8+.19*w)
   fx('star',360+5*u,120-6*v,.86-.23*w,.8-.19*w)
+ }
+ if(m===20){
+  const left=span(.52,.89,1.32,1.78),right=span(2.16,2.45,3.29,3.76)
+  fx('search',80,146-22*left,.65+.28*left,left,-.16)
+  fx('search',337,145-22*right,.65+.28*right,right,.19)
+ }
+ if(m===21){
+  const cover=span(.32,1.29,2.78,3.88)
+  add('yawnHand',33*(1-cover),103*(1-cover),1,1,.41*(1-cover),sm(cover*3))
+  add('dew',140-bank.dew.cx,293+9*yawn-bank.dew.cy,.77*yawn,.85*yawn,0,yawn)
+ }
+ if(m===22||m===23){
+  const asleep=m===23?1:ease(t,3.21,4.7)
+  fx('dream',112+4*u,98+5*v,.91,asleep,.12*u)
+  for(let i=0;i<3;i++){
+   const z=(t/4.8+i/3+.13)%1
+   fx('Z',303+39*z+5*sin(z*PI),178-98*z,.47+.9*z,asleep*sm(5*z)*sm(5*(1-z)),.15*sin(z*2*PI))
+  }
  }
  if(m===15){
   const h=109+3*v

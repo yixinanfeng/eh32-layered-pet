@@ -7,7 +7,7 @@
 #include "freertos/task.h"
 #include "freertos/semphr.h"
 #include "board.h"
-#include "eh.h"
+#include "director.h"
 
 enum { ROWS=EH_STRIP, WORDS=EH_W*ROWS };
 static const char *TAG="EH32";
@@ -31,7 +31,9 @@ static uint16_t *history;
 static unsigned transferred,windows;
 static int64_t paint(unsigned from,unsigned clip,uint32_t ms,int speech){
     int64_t t=esp_timer_get_time(),cpu=0;
-    if(eh_transition(from,clip,ms,EH_ALL,speech,ms))abort();
+    if(clip>=EH_LOOK){
+        if(eh_idle((clip-EH_LOOK)*EH_MS+ms,EH_ALL))abort();
+    }else if(eh_transition(from,clip,ms,EH_ALL,speech,ms))abort();
     eh_refresh_begin(history);
     int sent=0;
     for(unsigned band=0;band<EH_BANDS;band++){
@@ -100,6 +102,6 @@ void app_main(void){
         ESP_LOGI(TAG,"pixels=%u windows=%u",transferred,windows);
         from=clip;
         if(speech==EH_SCRIPTED)speech=EH_SILENT;
-        else{clip=(clip+1)%eh_count();speech=clip==EH_LISTEN?EH_SILENT:EH_SCRIPTED;}
+        else{clip=(clip+1)%eh_count();speech=clip>=EH_LISTEN?EH_SILENT:EH_SCRIPTED;}
     }
 }

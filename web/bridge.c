@@ -6,6 +6,7 @@ static void *cache;
 static uint16_t screen[EH_W*EH_H],history[EH_W*EH_H],strip[EH_W*EH_STRIP];
 static EHRect rects[EH_BANDS];
 
+API("idleClip") unsigned idle_clip(unsigned ms){return eh_idle_clip(ms);}
 API("init") int start(void){
     if(!cache)cache=malloc(eh_cache());
     return eh_init(cache,eh_cache());

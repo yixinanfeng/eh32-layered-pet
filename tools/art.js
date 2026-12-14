@@ -228,6 +228,32 @@ function specialEyes(add,x,y,side){
  })
 }
 function expressionProps(){
+ asset('search',4,()=>grp(213,213,-.08,1,1,()=>{
+  for(const [color,width] of [[navy,17],['#fff5a8',10]]){
+   stroke('M-15 -11 C-16 -32 17 -32 16 -12 Q16 -3 5 2 Q0 4 0 10',color,width)
+   dot(0,26,width*.53,color)
+  }
+ }))
+ asset('yawn',3,()=>grp(210,324,.075,1,1,()=>{
+  const d='M-17 -4 C-16 -28 15 -28 17 -4 Q20 21 0 21 Q-20 21 -17 -4Z'
+  path(d,gy(-15,19,'#772d4c','#d9647b'))
+  clip(d,()=>oval(0,20,17,11,'#ffacaf'))
+  stroke(d,lips,3.8)
+ }))
+ asset('yawnHand',4,()=>grp(240,353,.2,1,1,()=>{
+  draw('M-13 17 L19 8 Q47 37 62 82 L9 89Z',gy(12,78,hair,shadow),line,4)
+  draw('M-12 20 Q-29 10 -31 -3 Q-33 -11 -24 -8 L-19 -5 L-32 -24 Q-34 -32 -25 -31 L-21 -28 Q-23 -39 -13 -35 L-8 -30 Q-4 -40 4 -31 L11 -22 Q15 -28 21 -17 Q29 -6 20 17Z',gy(-24,18,'#fff4e8','#ffc0b6'),line,4)
+  stroke('M-21 -28 L-10 -13 M-8 -30 L2 -16 M11 -22 L15 -14 M-19 -5 Q-11 -2 -10 6','#d48789',3)
+  draw('M-17 16 Q2 22 22 8 L32 30 Q12 44 -9 40Z',paper,line,4)
+  stroke('M-6 31 Q10 32 22 24',pale,4)
+  dot(15,28,4,sky)
+ }))
+ asset('dream',4,()=>grp(213,213,-.21,1,1,()=>{
+  draw('M6 -34 C-38 -37 -49 24 -6 34 Q20 39 33 14 C-1 24 -15 -13 6 -34Z',gy(-32,33,'#fffdda','#ffd86a'),navy,4)
+  shine(20,-13,13,'#fffde8')
+ }))
+ asset('restLip',3,()=>stroke('M200 327 Q210 333 220 327',lips,3.7))
+
  asset('flatLip',3,()=>stroke('M190 326 H230',lips,4.5))
  asset('sneer',3,()=>stroke('M195 330 Q215 315 226 326 L231 320',lips,4))
  asset('gasp',3,()=>draw('M194 334 L198 316 L205 320 L211 314 L218 321 L224 318 L229 337 Q212 327 194 334Z','#bb6271',lips,3))

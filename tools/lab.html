@@ -109,6 +109,23 @@ footer{margin:18px 0;font-size:12px}
 .listening #mood:before{width:3px;height:16px;margin:0 6px;border-radius:3px;background:#148780;box-shadow:-5px 0 #148780,5px 0 #148780}
 #endListen{margin-right:auto;color:white;background:#116c68;border-radius:18px;font-weight:600}
 @media(max-width:370px){#endListen{padding:8px}.listening .row{gap:5px}}
+#idleSettings{border-top:1px solid var(--line);padding:13px 20px;flex-wrap:wrap}
+#idleSettings label{font-weight:600}
+#idleSettings select{margin-left:6px}
+#previewIdle{color:#4e489e;background:#efecff;font-weight:600}
+#previewIdle:disabled{opacity:.55;cursor:default}
+#idleDeck{padding:18px 20px;background:#f5f5ff}
+#idleDeck span{font-size:13px;color:#545684}
+#wake{color:white;background:#4949ae}
+.player.idle #out{cursor:pointer}
+.player.idle #mood:before{background:#8075e2}
+.stage:after{content:'';position:absolute;inset:0;background:linear-gradient(#343872,#807cbd);opacity:0;transition:opacity 2.8s;pointer-events:none;z-index:-1}
+.player.night .stage:after{opacity:.92}
+.player.night .sky{z-index:0;opacity:.5}
+.stage .row,#out{position:relative}
+.player:fullscreen .stage .row{position:absolute;z-index:1}
+@media(max-width:420px){#idleSettings,#idleDeck{padding:12px;gap:5px}#idleSettings select{padding:7px 4px}}
+@media(prefers-reduced-motion:reduce){.stage:after{transition:none}}
 </style>
 <main>
 <header><h1><b class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="currentColor" stroke="none"/><path d="M7 24V11L15 15Q20 13 25 15L33 11V24Q33 31 20 31T7 24Z M15 21v2M25 21v2" stroke="white" stroke-width="2.6"/></svg>EH32</b>表情分层实验室</h1><span>ESP32-S3 · 240 × 240 · RGB565</span></header>
@@ -128,9 +145,14 @@ footer{margin:18px 0;font-size:12px}
 </svg>
 <div class="row"><h2 id="mood" aria-live="polite">平常 · 说话</h2><button id="endListen" hidden>结束聆听</button><button class="icon" id="expand" title="全屏预览" aria-label="全屏预览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4V9M15 4H20V9M4 15V20H9M15 20H20V15"/></svg></button></div>
 <canvas id="out" width="240" height="240" aria-label="表情实时合成"></canvas></div>
-<div class="deck">
+<div class="deck" id="deck">
 <input id="slider" type="range" min="0" max="119" step="1" value="0" aria-label="帧序号">
 <div class="controls"><div class="transport"><button class="icon" id="prev" title="上一帧" aria-label="上一帧"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5V19M18 5L9 12L18 19Z"/></svg></button><button id="play" aria-label="暂停"></button><button class="icon" id="next" title="下一帧" aria-label="下一帧"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5V19M6 5L15 12L6 19Z"/></svg></button></div><output id="time"></output><select id="speed" aria-label="播放速度"><option value=".25">0.25 倍</option><option value=".5">0.5 倍</option><option selected value="1">1 倍速</option><option value="1.5">1.5 倍</option></select></div>
+</div>
+<div id="idleDeck" class="row" hidden><span id="sleepStatus"></span><button id="wake">唤醒</button></div>
+<div id="idleSettings" class="row">
+<label>自动待机<select id="idleDelay" aria-label="无人操作多久后待机"><option value="30000">30 秒后</option><option value="60000" selected>1 分钟后</option><option value="180000">3 分钟后</option><option value="0">关闭</option></select></label>
+<button id="previewIdle">预览待机</button>
 </div>
 <details><summary>刷新区域与资源占用</summary>
 <label class="follow"><input type="checkbox" id="show">显示刷新区域<small id="saving"></small></label>
@@ -164,6 +186,49 @@ let ctx,analyser,samples,url='',pcm,level=0,filename=''
 const moodNames=[...data.names]
 moodNames[9]='平常';moodNames[1]='开心'
 const LISTEN=19
+let idleStart=null,idleFrame=-1,idleStage=-1,lastActivity=performance.now()
+const player=document.querySelector('.player')
+function startIdle(now){
+ if(idleBlocked())return
+ idleStart=now
+ idleFrame=idleStage=-1
+ player.classList.add('idle')
+ $('deck').hidden=$('idleSettings').hidden=true
+ $('idleDeck').hidden=false
+ $('out').setAttribute('aria-label','点击唤醒桌宠')
+ buttons[mode].setAttribute('aria-pressed',false)
+ renderIdle(now)
+}
+function renderIdle(now){
+ const ms=Math.max(0,now-idleStart)
+ const frame=Math.floor(ms/40)
+ if(frame===idleFrame)return
+ idleFrame=frame
+ const clip=engine.idleClip(frame*40)
+ if(clip!==idleStage){
+  idleStage=clip
+  $('mood').textContent=moodNames[clip]
+  $('current').textContent=kib(data.sizes[clip])
+  $('sleepStatus').textContent=frame>=3*120?'睡着了 · 轻点角色唤醒':'待机中 · 轻点角色唤醒'
+  player.classList.toggle('night',frame>=2*120)
+ }
+ engine.hold(-1)
+ const count=engine.render(mode,clip,frame*40,frame<10&&$('smooth').checked?frame*40:400,layerMask(),-2,$('follow').checked,false)
+ displayFrame(count)
+}
+function wake(){
+ lastActivity=performance.now()
+ if(idleStart===null)return
+ idleStart=null;last=0
+ player.classList.remove('idle','night')
+ $('deck').hidden=$('idleSettings').hidden=false
+ $('idleDeck').hidden=true
+ $('out').setAttribute('aria-label','表情实时合成')
+ selectMood(mode);render()
+}
+function idleBlocked(){
+ return live()||mode===LISTEN||auto
+}
 let beforeListen=null
 let speaking=true
 const live=()=>!!url&&speaking
@@ -176,6 +241,7 @@ function updateUI(){
  $('source').textContent=live()?'本地语音':'预设节奏'
  $('voiceControls').hidden=!speaking
  $('voiceStatus').hidden=!speaking
+ $('previewIdle').disabled=idleBlocked()
 
 }
 function speak(value){
@@ -218,6 +284,7 @@ async function loadVoice(file){
    analyser.connect(ctx.destination)
   }
   await ctx.resume()
+  wake()
   unload();speaking=true;time=0;updateUI();render()
   filename=file.name;url=URL.createObjectURL(file)
   $('clear').hidden=false;status(filename+' · 按音量开合')
@@ -255,7 +322,9 @@ function selectMood(m){
  updateUI();$('current').textContent=kib(data.sizes[m])
  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===m))
 }
+const layerMask=()=>on.reduce((v,yes,i)=>yes?v|1<<i:v,0)
 function render(){
+ if(idleStart!==null)return
  const n=Math.floor(time/40)%120,t=n*40
  if(auto){
   const [a,b,start]=t<800?[9,9,-400]:t<1840?[9,5,800]:t<3640?[5,1,1840]:[1,9,3640]
@@ -263,14 +332,10 @@ function render(){
   if(mode!==b)selectMood(b)
  }
  const speech=!speaking?-2:live()?level:-1
- const mask=on.reduce((v,yes,i)=>yes?v|1<<i:v,0)
+ const mask=layerMask()
  engine.hold($('hold').checked?480:-1)
  const count=engine.render(from,mode,t,Math.floor(elapsed/40)*40,mask,speech,$('follow').checked,auto)
- if(count<0)throw Error('合成失败')
- $('vu').value=engine.jaw()
- $('saving').textContent='本帧 '+(count/576).toFixed(1)+'% · '+(count/512).toFixed(1)+' KiB'
- $('fill').style.width=count/576+'%'
- paint($('out'))
+ displayFrame(count)
  if(live()){
   const duration=Number.isFinite(audio.duration)?audio.duration:0
   $('slider').max=Math.ceil(duration*25)||1
@@ -280,11 +345,19 @@ function render(){
   $('slider').value=n;$('time').textContent=(n/25).toFixed(2)+' / 4.80 秒'
  }
 }
+function displayFrame(count){
+ if(count<0)throw Error('合成失败')
+ $('vu').value=engine.jaw()
+ $('saving').textContent='本帧 '+(count/576).toFixed(1)+'% · '+(count/512).toFixed(1)+' KiB'
+ $('fill').style.width=count/576+'%'
+ paint($('out'))
+}
 function setAuto(v){
  auto=v;queued=null
  $('demo').setAttribute('aria-pressed',v)
  $('demo').textContent=v?'结束连播':'情绪连播'
  $('smooth').disabled=v
+ $('previewIdle').disabled=idleBlocked()
 }
 function pick(m){
  if(auto)setAuto(false)
@@ -333,7 +406,10 @@ function play(v){
  }
 }
 function loop(now){
- if(playing){
+ const delay=Number($('idleDelay').value)
+ if(idleStart===null&&!document.hidden&&delay&&playing&&!idleBlocked()&&!$('hold').checked&&now-lastActivity>=delay)startIdle(now)
+ if(idleStart!==null)renderIdle(now)
+ else if(playing){
   const before=Math.floor(time/40)
   if(live())time=audio.currentTime*1000
   else if(last)time=(time+(now-last)*speed)%4800
@@ -367,7 +443,7 @@ async function init(){
  }
  $('endListen').onclick=()=>pick(LISTEN)
  $('quiet').onclick=()=>setSpeech(false);$('speak').onclick=()=>setSpeech(true)
- ;[9,...moodNames.map((_,i)=>i).filter(i=>i!==9)].forEach(i=>{
+ ;[9,...moodNames.slice(0,LISTEN+1).map((_,i)=>i).filter(i=>i!==9)].forEach(i=>{
   const name=moodNames[i]
   const b=document.createElement('button'),cv=document.createElement('canvas')
   cv.width=cv.height=240;b.dataset.mood=i;b.append(cv,name);buttons[i]=b;$('choices').append(b)
@@ -426,7 +502,16 @@ async function init(){
  $('slider').oninput=e=>seek(Number(e.target.value))
  $('prev').onclick=()=>step(-1)
  $('next').onclick=()=>step(1)
- const player=document.querySelector('.player')
+ $('previewIdle').onclick=()=>startIdle(performance.now())
+ // Restore the normal player before passing the interaction to its target.
+ for(const type of ['click','input','change'])document.addEventListener(type,wake,true)
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'||(e.key===' '&&idleStart!==null&&e.target===document.body)){e.preventDefault();wake()}
+  else lastActivity=performance.now()
+ })
+ for(const type of ['pointerdown','pointermove','wheel','scroll']){
+  document.addEventListener(type,()=>{lastActivity=performance.now()},{passive:true})
+ }
  $('expand').hidden=!document.fullscreenEnabled
  $('expand').onclick=async()=>{
   try{
@@ -440,7 +525,7 @@ async function init(){
   $('expand').setAttribute('aria-label',label)
  })
  play(true)
- document.addEventListener('visibilitychange',()=>{last=0})
+ document.addEventListener('visibilitychange',()=>{last=0;lastActivity=performance.now()})
  engine.invalidate();selectMood(9);render();requestAnimationFrame(loop)
 }
 init().catch(e=>{$('err').textContent=e.message})
