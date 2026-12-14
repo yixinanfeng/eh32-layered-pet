@@ -1,5 +1,5 @@
 // Timelines use the 426 unit drawing grid. Local sprites follow the head unless marked fixed.
-const names=['微笑','大笑','心动','犯困','惊讶','思考','委屈','生气','眨眼','说话']
+const names=['微笑','大笑','心动','犯困','惊讶','思考','委屈','生气','眨眼','说话','害羞','星星眼','嘟嘴','偷笑','感动']
 const clamp=x=>Math.max(0,Math.min(x,1))
 const sm=q=>(q=clamp(q),q*q*(3-2*q))
 const step=(t,l,r)=>sm((t-l)/(r-l))
@@ -47,6 +47,12 @@ function pose(m,t){
  case 6: y=1+3*w+1.35*sin(8*ph);tilt=.023*v;break
  case 7: x=3.4*sin(14*ph)*swell;y=4*swell-3*q;tilt=-.028*swell;break
  case 8: tilt=.04+.024*v;y=-6-3*v;break
+ case 10: // Avert the gaze and tuck the chin.
+  glance=-4.5+3.5*swell;tilt=.058+.028*u;y=4+4*swell+air;break
+ case 11: tilt=.032*v;y=-4-6*q+air;break
+ case 12: glance=5*u;tilt=-.044*u;x=3*u;y=2+3*air;break
+ case 13: tilt=-.055+.026*v;y=2+air+3*sin(10*ph)*swell;break
+ case 14: tilt=.022*u;y=1+3*air+3*q;break
  case 9:{
   const nod=span(.26,.53,.58,.94)+.78*span(1.56,1.93,2,2.39)+.92*span(3.64,3.92,4.01,4.45)
   b=blink(1.14)+blink(2.96)
@@ -113,7 +119,9 @@ function frame(m,t,bank){
  const hair=.38*lag+.19*sin(ph-.44)-.32*turn
  add('curl',.8*hair,-3.1*hair,1,1,.058*hair)
  add('cap');add('face');add('hair')
- if(m===2||m===7)add('pink',0,0,1,1,0,.79+.18*w)
+ if([2,7,13].includes(m))add('pink',0,0,1,1,0,.79+.18*w)
+ if(m===10)add('flush',0,0,1,1,0,.86+.14*swell)
+ if(m===12)add('chipmunk',0,0,1+.035*swell,1+.12*swell)
  for(let r of [-1,1]){
   const label=r<0?'L':'R'
   function open(){
@@ -125,9 +133,14 @@ function frame(m,t,bank){
     add(label+(up?'up':'side')+dir,(g-dir)*.85,-2.8*(lift-(up?1:0)))
    }
   }
-  if(m!==2)add(label+'brow',0,-lift*2+r*turn*1.6+b+(m===7?7:0),1,1,m===7?-r*.74:m===6?r*.25:0)
+  if(m!==2)add(label+'brow',0,-lift*2+r*turn*1.6+b+(m===7?7:m===12?4:0),1,1,m===7?-r*.74:m===12?-r*.38:m===6||m===10||m===14?r*.25:0)
   switch(m){
    case 0:case 5:case 6:case 9:open();break
+   case 10:add(label+'bashful',glance,4*b,1,1-.86*b);break
+   case 11:add(label+'dazzle',0,-q,1+.05*q,(1+.05*q-.87*b),.05*w);break
+   case 12:add(label+'sulk',glance*.5,3*b,1,1-.8*b);break
+   case 13:add(label+'squint',0,swell*2,1,1+.15*w);break
+   case 14:add(label+'misty',0,4*b+v,1,1-.88*b);break
    case 1:add(label+'happy',0,1.6*w,1,.95+.17*k);break
    case 2:add(label+'heart',0,0,1+.08*w+.035*sin(8*ph));break
    case 3:add(label+'sleep',0,1.2*v);break
@@ -147,6 +160,11 @@ function frame(m,t,bank){
   }
  }
  switch(m){
+  case 10:add('timid0',-2,1,.94,1+.1*w);break
+  case 11:add('laugh',0,0,.85,.65+.24*k);break
+  case 12:add('purse0',2*u,0,1+.15*swell,1+.18*swell);break
+  case 13:add('grin0',-3,-1,.85+.12*w,.9,.12);break
+  case 14:add('tremble0',0,.9*sin(12*ph),.88+.1*v,1);break
   case 0:case 8:add('smile',0,0,1+.036*w,1+.12*u);break
   case 1:add('laugh',0,0,1+.04*w,.74+.33*k);break
   case 2:add('smile',0,0,.79,.88+.13*w);break
@@ -178,6 +196,11 @@ function frame(m,t,bank){
  if(m===1||m===8){
   fx('star',56+5*u,125+6*v,.86+.23*w,.8+.19*w)
   fx('star',360+5*u,120-6*v,.86-.23*w,.8-.19*w)
+ }
+ if(m===13)add('sleeve',2*u,8-12*swell+1.5*w,1,1,.08*v)
+ if(m===14){
+  const bead=span(.48,1.25,1.51,1.82)+span(2.38,3.05,3.55,3.84)
+  add('dew',270-bank.dew.cx,314+6*bead-bank.dew.cy,.78*bead,.9*bead,0,bead*(1-b))
  }
  if(m===4)fx('bang',348+2*w,109-10*q,.9+.21*q,1,.09*v)
  if(m===7)fx('anger',341+3*v,101-6*swell,.79+.22*swell,1,.08*w)

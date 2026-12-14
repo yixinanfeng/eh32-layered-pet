@@ -11,8 +11,8 @@ static void run(unsigned mood,unsigned ms,int speech,uint16_t *dst){
 int main(int argc,char **argv){
  void *mem=malloc(eh_cache());assert(mem);assert(!eh_init(mem,eh_cache()));
  assert(eh_compose(0,0,EH_ALL,-3));assert(eh_compose(0,0,EH_ALL,256));
- const char *names[]={"smiling","happy","love","sleepy","surprised","thinking","crying","angry","winking","neutral"};
- assert(eh_count()==10);
+ const char *names[]={"smiling","happy","love","sleepy","surprised","thinking","crying","angry","winking","neutral","shy","starry","pout","giggle","moved"};
+ assert((size_t)eh_count()==sizeof names/sizeof names[0]);
  for(int m=0;m<eh_count();m++){
   FILE *f=NULL;
   if(argc==2){
@@ -46,6 +46,6 @@ int main(int argc,char **argv){
   assert(changed>72);
   if(f)fclose(f);
  }
- puts("All 10 moods: single-mouth isolation, loop, volume extremes & neutral compatibility OK");
+ puts("All moods: single-mouth isolation, loop, volume extremes & neutral compatibility OK");
  free(mem);return 0;
 }

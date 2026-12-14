@@ -139,6 +139,122 @@ function asset(name,layer,body){
  parts.push({name,layer,width,height,img:ca.toBuffer('image/png')})
 }
 const art=body=>grp(210,282,0,.413,.413,()=>{c.translate(-878,-930);body()})
+// Special expressions share the face grid and the original lash colour.
+function specialEyes(add,x,y,side){
+ const atEye=(name,paint)=>add(name,()=>grp(x,y,.065,side<0?.94:1,1,paint))
+ atEye('bashful',()=>{
+  // Low, averted gaze, partially covered by the upper lid.
+  clip('M-31 -6 Q-2 -11 29 -12 V33 H-31Z',()=>{
+   oval(-7,4,22,23,ink)
+   oval(-7,5,18,19,gy(-8,24,'#364069','#8198d4'))
+   dot(-14,2,6.5,'white');oval(-5,18,9,3.5,'#c2eaff')
+  })
+  stroke('M-29 -6 Q-2 -11 28 -12',ink,8)
+ })
+ atEye('dazzle',()=>{
+  oval(0,2,30,33,ink)
+  oval(0,3,26,28,gy(-24,29,'#302c68','#7154bd','#67cfff'))
+  stroke('M-30 -15 Q-4 -39 30 -16',ink,7)
+  const star=new Path2D()
+  for(let j=0;j<10;j++){
+   const a=j*pi/5-pi/2,r=j%2?10:21
+   star.lineTo(r*cos(a),2+r*sin(a))
+  }
+  star.closePath()
+  path(star,gy(-18,20,'#fffddd','#ffcd38','#ff9439'),'#fff9da',2.4)
+  dot(-17,-13,4,'white');shine(17,16,6,'white')
+ })
+ atEye('sulk',()=>{
+  grp(0,0,-side*.19,1,1,()=>{
+   clip('M-32 0 H32 V32 H-32Z',()=>{
+    oval(5,1,19,21,ink);oval(5,2,15,16,gy(1,18,'#37416b','#718acf'))
+    dot(11,6,4,'#fff')
+   })
+   stroke('M-28 -2 Q1 1 28 -2',ink,9)
+  })
+ })
+ atEye('squint',()=>grp(0,2,-side*.08,side,1,()=>{
+  stroke('M-24 3 Q0 -15 24 -5 L31 -11',ink,8)
+  stroke('M11 -5 L27 3',ink,4)
+  stroke('M-12 10 Q1 5 13 9','#d88789',3)
+ }))
+ atEye('misty',()=>{
+  // Raised inner corners and a translucent waterline, no streaming tears.
+  const lid=side<0?'M-30 -12 Q-9 -31 26 -24':'M-26 -24 Q9 -31 30 -12'
+  clip(lid+' L32 35 H-32Z',()=>{
+   oval(0,0,28,31,ink)
+   oval(0,0,24,27,gy(-28,28,'#273355','#445e94','#8ed5ff'))
+   oval(-1,-4,15,19,'#293961')
+   oval(-8,-12,9,8,'white');dot(11,-5,5,'#fff')
+   oval(3,16,11,4,'#bcf2ff')
+   dot(-16,9,2.6,'#fff');dot(17,10,2,'#fff')
+  })
+  stroke(lid,ink,7)
+  path('M-23 18 Q-6 25 23 18 Q3 40 -23 18Z',gy(18,31,'#e9ffff','#77c5ee'),'#6597c7',2)
+  oval(-8,23,6,2,'white')
+ })
+}
+function expressionProps(){
+ asset('flush',4,()=>{
+  // A soft bridge of colour across the nose and deeper red on each cheek.
+  clip('M121 287 Q207 277 301 301 Q292 341 263 348 L150 344 Q120 321 121 287Z',()=>{
+   for(const [x,y,w,h] of [[210,306,93,20],[153,310,48,32],[268,318,48,32]]){
+    grp(x,y,.075,w,h,()=>{
+     const g=c.createRadialGradient(0,0,0,0,0,1)
+     g.addColorStop(0,w>50?'#ff636b99':'#ff4356')
+     g.addColorStop(.52,'#ff5265ac');g.addColorStop(1,'#ff869000')
+     dot(0,0,1,g)
+    })
+   }
+   for(let i=0;i<5;i++){
+    for(const x of [142,253])grp(x+i*8,x===142?311:318,0,1,1,()=>stroke('M0 -7 l-6 13','#d84252',3))
+   }
+  })
+ })
+ asset('chipmunk',4,()=>{
+  for(const side of [-1,1])grp(side<0?138:282,side<0?314:322,.08,side,1,()=>{
+   path('M-7 -18 Q29 -16 14 10 Q9 18 -9 15',gy(-19,16,'#ffe4da','#ffb4ae'))
+   stroke('M9 -13 Q27 0 9 14','#bf6a71',3.6)
+   oval(4,-4,6,3,'#fff4ed')
+  })
+ })
+ asset('sleeve',4,()=>grp(235,347,.18,1,1,()=>{
+  const skin=gy(-30,15,'#fff1e5','#ffc9bd')
+  draw('M-11 14 Q-35 0 -28 -9 Q-33 -22 -20 -22 Q-15 -34 -4 -28 Q5 -33 11 -24 Q23 -23 23 -9 Q24 4 15 16Z',skin,'#914e60',3.5)
+  stroke('M-20 -22 L-12 -13 M-4 -28 L1 -18 M11 -24 L14 -17','#dc928a',3)
+  draw('M-18 24 L26 12 L48 85 H-14Z',gy(20,80,hair,shadow),line,4)
+  draw('M-17 10 Q-8 16 18 5 L29 27 Q13 42 -19 35Z',paper,line,4)
+  stroke('M-12 25 Q4 28 20 19',pale,5)
+  dot(12,24,4,sky)
+ }))
+ asset('dew',4,()=>{
+  path('M213 202 Q227 217 216 222 Q200 225 213 202Z',gy(203,223,'#fff','#82c6f8'),'#6898c9',2)
+  dot(211,216,2.3,'white')
+ })
+}
+// Preserve the characteristic lip curve through all nine speech levels.
+function expressionLips(){
+ for(const kind of ['timid','purse','grin','tremble']){
+  for(let n=0;n<=8;n++)asset(kind+n,3,()=>grp(210,325,.065,1,1,()=>{
+   const v=n/8
+   const top={
+    timid:'M-12 3 Q-7 -2 -2 2 Q3 6 11 1',
+    purse:'M-10 2 Q-5 -5 0 0 Q6 -5 10 2',
+    grin:'M-19 -3 Q-3 7 17 -6',
+    tremble:'M-15 -1 Q-10 6 -4 4 Q0 2 5 4 Q10 6 15 -1'
+   }[kind]
+   const bottom=4+14*v
+   if(!n){
+    stroke(top,lips,3.6)
+    if(kind==='purse')stroke('M-5 7 Q0 10 5 7','#cc7272',3)
+    return
+   }
+   const w=kind==='grin'?17:10
+   const d=top+' C'+w+' '+bottom+' '+(-w)+' '+bottom+' '+top.slice(1).split(' Q')[0]+'Z'
+   path(d,gy(0,bottom,'#9a4458','#ff9196'),lips,3.5)
+  }))
+ }
+}
 function create(){
  asset('back',5,()=>art(()=>back(0)))
  asset('body',0,()=>art(collar))
@@ -164,6 +280,7 @@ function create(){
    dot(-6,-12,6.3,'#fff');dot(3,-1,9,'#fff');dot(0,15,5.8,'#d3f0ff')
    stroke('M-28 -23 Q0 -46 28 -25',outline,8)
   }))
+  specialEyes(add,x,y,side)
   add('mad',()=>grp(x-side*9,y-5,-.265*side,1,1,()=>{
     oval(0,-1,16.4,18.4,outline);stroke('M-25 -12 h48',outline,10)
   }))
@@ -187,6 +304,7 @@ function create(){
  asset('Z',4,()=>grp(213,213,-.04,1,1,()=>path('M-13 -14 H12 V-8 L-4 10 H12 V16 H-14 V10 L3 -8 H-13Z','#445991')))
  asset('bang',4,()=>grp(213,213,0,1,1,()=>draw('M-9 -32 H9 L6 9 H-6Z M-8 15 H8 V31 H-8Z','#ff5f63','#fff4ee',3.2)))
  asset('anger',4,()=>{for(let j=0;j<4;j++)grp(213,213,j*pi/2,1,1,()=>stroke('M0 -6 C-15 -10 -10 -35 0 -35 C12 -35 14 -10 0 -6Z','#f0535d',5.4))})
+ expressionProps()
  // Each speaking mouth has the same origin. The upper lip stays nearly still.
  for(let n=0;n<=8;n++)asset('talk'+n,3,()=>grp(210,325,.06,1,1,()=>{
   if(!n){stroke('M-16 -1 Q0 10 16 -1',lips,3.9);return}
@@ -211,6 +329,7 @@ function create(){
    clip(d,()=>oval(1,bot+1,r*.86,(bot-top)*.46,'#ffa1aa'))
    stroke(d,lips,3.6)
  }))
+ expressionLips()
  return parts
 }
 module.exports=create

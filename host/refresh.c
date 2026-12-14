@@ -77,7 +77,7 @@ int main(int argc,char **argv){
             }
         }
     }
-    printf("90 directed transitions, %u frames verified against full raster, endpoints and fallback OK\n",k);
+    printf("%d directed transitions, %u frames verified against full raster, endpoints and fallback OK\n",eh_count()*(eh_count()-1),k);
     free(cache);
     return 0;
 }

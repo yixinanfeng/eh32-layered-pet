@@ -1,7 +1,7 @@
 #include "director.h"
 #include <string.h>
 #define API(name) __attribute__((export_name(name)))
-static uint32_t cache[1024*1024/4];
+static uint32_t cache[1280*1024/4];
 static uint16_t screen[EH_W*EH_H],history[EH_W*EH_H],strip[EH_W*EH_STRIP];
 static EHRect rects[EH_BANDS];
 
