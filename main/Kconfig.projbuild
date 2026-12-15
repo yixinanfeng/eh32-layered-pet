@@ -4,3 +4,13 @@ config EH32_HERMES
     help
         Replace the benchmark loop with a nonblocking serial state receiver.
         Use a UART console at 115200 baud connected to the local bridge.
+
+config EH32_CORE
+    bool "Use EH32 Core for Hermes control (Step 0-2)"
+    depends on EH32_HERMES
+    default n
+    help
+        Add one Core task to receive Hermes UART frames and own command and
+        heartbeat state. The original application task remains the sole
+        animation, rendering and LCD owner. Leave disabled to use the
+        original Hermes path. Does not implement Display STOP or DMA recovery.

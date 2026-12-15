@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include <inttypes.h>
+#include "sdkconfig.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -9,9 +10,13 @@
 #include "board.h"
 #include "director.h"
 #ifdef CONFIG_EH32_HERMES
+#include "hermes.h"
+#ifdef CONFIG_EH32_CORE
+#include "core.h"
+#else
 #include <unistd.h>
 #include <fcntl.h>
-#include "hermes.h"
+#endif
 #endif
 
 enum { ROWS=EH_STRIP, WORDS=EH_W*ROWS };
@@ -100,6 +105,34 @@ void app_main(void){
     history=heap_caps_malloc(EH_W*EH_H*sizeof(*history),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     if(!history)ESP_LOGW(TAG,"No history buffer, sending full strips");
 #ifdef CONFIG_EH32_HERMES
+#ifdef CONFIG_EH32_CORE
+    // The original app_main context remains the only Display/animation owner.
+    const int64_t origin=esp_timer_get_time();
+    EHCoreStartDetail detail;
+    const esp_err_t core_rc=eh_core_start_ex(origin,&detail);
+    const bool local_idle=core_rc!=ESP_OK;
+    EHRemoteTarget idle={.command=EH_REMOTE_IDLE};
+    if(local_idle){
+        // Enter idle once, using the same clock and visual state as !24.
+        idle.changed=(uint32_t)((esp_timer_get_time()-origin)/1000);
+        ESP_LOGE(TAG,"LOCAL_IDLE stage=%s err=%d (%s) errno=%d restore_errno=%d",
+                 detail.stage,(int)core_rc,esp_err_to_name(core_rc),detail.sys_errno,detail.restore_errno);
+    }else if(eh_core_post_probe(1)!=ESP_OK){
+        // A diagnostic probe is not a prerequisite for presenting frames.
+        ESP_LOGW(TAG,"Core startup probe not queued");
+    }
+    EHRemoteVisual visual=eh_remote_visual_init();
+    for(;;){
+        const int64_t start=esp_timer_get_time();
+        const EHRemoteTarget target=local_idle?idle:eh_core_snapshot();
+        // A newer target may have been published after 'start'; sample the
+        // animation clock after taking the snapshot, but schedule from start.
+        const uint32_t now=(uint32_t)((esp_timer_get_time()-origin)/1000);
+        uint32_t elapsed=eh_remote_visual_step(&visual,&target,now);
+        paint(elapsed<EH_BLEND_MS?visual.from:visual.clip,visual.clip,elapsed%EH_MS,EH_SILENT);
+        wait_next_frame(origin,display_slot(start-origin));
+    }
+#else
     int flags=fcntl(STDIN_FILENO,F_GETFL,0);
     if(flags<0 || fcntl(STDIN_FILENO,F_SETFL,flags|O_NONBLOCK)<0){
         ESP_LOGE(TAG,"Hermes needs a nonblocking UART console");return;
@@ -116,6 +149,7 @@ void app_main(void){
         paint(elapsed<EH_BLEND_MS?remote.from:remote.clip,remote.clip,elapsed%EH_MS,EH_SILENT);
         wait_next_frame(origin,display_slot(start-origin));
     }
+#endif
 #else
     unsigned from=EH_NEUTRAL,clip=EH_NEUTRAL; int speech=EH_SCRIPTED;
     for(;;){
